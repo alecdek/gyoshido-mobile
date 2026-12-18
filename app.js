@@ -277,6 +277,7 @@ function feedTab() {
 const TABS = [
   ["today", () => L("Aujourd'hui", "Today"), `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/></svg>`],
   ["bourse", () => L("Bourse", "Market"), `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>`],
+  ["write", () => L("Écrire", "Write"), `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>`],
   ["feed", () => L("Fil", "Feed"), `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg>`],
 ];
 
@@ -289,7 +290,7 @@ function board() {
   const waiting = !ST.got ? `<div class="card"><h2>${L("Presque prêt", "Almost there")}</h2><div style="color:var(--dim)">${L("Liaison envoyée. La première notification de Gyoshido remplira ce tableau de bord.", "Link sent. Gyoshido's first notification will fill this dashboard.")}</div>
     <button class="lnk" onclick="pairScreen()">${L("Recommencer la liaison", "Link again")}</button></div>` : "";
   const stale = s.ts && Date.now() / 1000 - s.ts > 3 * 3600 ? `<div class="warn">⏳ ${L("Dernières nouvelles du PC", "Last news from the PC")} ${ago(s.ts)}${s.day && s.day !== today() ? L(" (un autre jour)", " (another day)") : ""}.</div>` : "";
-  app.innerHTML = header() + `<div class="page">${waiting}${stale}${s.ts ? {today: todayTab, bourse: bourseTab, feed: feedTab}[TAB]() : TAB === "feed" ? feedTab() : ""}</div>`;
+  app.innerHTML = header() + `<div class="page">${waiting}${stale}${s.ts ? {today: todayTab, bourse: bourseTab, write: writeTab, feed: feedTab}[TAB]() : TAB === "feed" ? feedTab() : TAB === "write" ? writeTab() : ""}</div>`;
   if (!splashing) animate();   // sinon : au moment où l'écran de chargement s'efface
 }
 
@@ -344,6 +345,7 @@ function splash() {
 
 async function render() {
   await loadState();
+  if (WR.open) { if ($("#wpg")) return; WR.open = null; }   // en pleine écriture : on ne touche pas à l'éditeur
   splash();
   if (!standalone() && isIOS) return installScreen();
   if (!localStorage.gySub && !ST.got) return standalone() ? pairScreen() : installScreen();

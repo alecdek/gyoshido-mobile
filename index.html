@@ -192,6 +192,57 @@ input.code:focus{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(94,123,255
 #splash .tap{position:absolute;bottom:calc(var(--bot) + 22px);font-size:12px;color:#48484a;opacity:0;animation:sUp .6s 2.4s ease-out forwards}
 @keyframes sUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+/* ---- écrire (façon Final Draft) ---- */
+.btn.off{opacity:.6}
+.pjs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pjs button{font:600 13px -apple-system,system-ui;color:var(--text);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:99px;padding:8px 13px}
+.send .btn{margin-top:0}
+.send .hint{font-size:12.5px;color:var(--dim);margin-top:10px;line-height:1.4}
+.doc{padding:12px 2px;border-bottom:1px solid var(--line)}.doc:last-child{border:0}
+.doc .dt{font:600 14px ui-monospace,"Courier New",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc .dm{font-size:12.5px;color:var(--dim);margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.doc .st{margin-left:auto;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(255,159,10,.16);color:var(--orange)}
+.doc .st.ok{background:rgba(48,209,88,.14);color:var(--green)}
+body.writing #app{padding-top:0}
+.wtop{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;margin:0 -16px;padding:calc(var(--top) + 6px) 12px 8px;background:#000;border-bottom:1px solid var(--line)}
+.wtop button{background:none;border:0;color:var(--blue);font:600 16px -apple-system,system-ui;padding:6px 4px;min-width:64px;text-align:left}
+.wtop button:last-child{text-align:right;letter-spacing:1px}
+.wmid{flex:1;text-align:center;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wmid b{color:var(--text)}
+#ed{outline:none;padding:18px 2px 0;font:16px/1.45 "Courier Prime","Courier New",Courier,monospace;color:#f2f2f2;caret-color:var(--blue);
+  -webkit-user-select:text;user-select:text;word-wrap:break-word;min-height:50vh}
+#ed p{margin:0;padding:0 0 0 0;min-height:1.45em;position:relative;border-radius:4px}
+#ed p[data-t="s"]{margin-top:1.5em;text-transform:uppercase;font-weight:700}
+#ed p[data-t="s"]:first-child{margin-top:0}
+#ed p[data-t="a"]{margin-top:1em}
+#ed p[data-t="c"]{margin-top:1em;margin-left:36%;text-transform:uppercase}
+#ed p[data-t="p"]{margin-left:24%;margin-right:22%}
+#ed p[data-t="d"]{margin-left:15%;margin-right:12%}
+#ed p[data-t="t"]{margin-top:1em;text-align:right;text-transform:uppercase}
+#ed p.e::before{content:attr(data-ph);position:absolute;left:0;right:0;color:#4a4a50;pointer-events:none;text-transform:none;font-weight:400}
+#ed p[data-t="t"].e::before{text-align:right}
+#ed p.cur::after{content:"";position:absolute;left:-10px;top:.25em;bottom:.25em;width:3px;border-radius:2px;background:var(--blue);opacity:.55}
+#ed p[data-t="c"].cur::after,#ed p[data-t="p"].cur::after,#ed p[data-t="d"].cur::after{left:-10px}
+.wpad{height:55vh}
+#wbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:rgba(22,22,25,.96);border-top:1px solid var(--line);
+  padding:6px 6px calc(var(--bot) + 6px);will-change:transform;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#wbar.kb{padding-bottom:6px}
+#wbar[hidden]{display:none}
+#wbar .sug{display:flex;gap:6px;overflow-x:auto;padding:0 2px 6px;scrollbar-width:none}
+#wbar .sug::-webkit-scrollbar{display:none}
+#wbar .sug button{flex:none;font:600 14px ui-monospace,"Courier New",monospace;color:#fff;background:rgba(10,132,255,.22);border:1px solid rgba(10,132,255,.45);
+  border-radius:9px;padding:8px 12px}
+#wbar .els{display:flex;gap:4px}
+#wbar .els button{flex:1;min-width:0;font:600 12.5px -apple-system,system-ui;color:var(--dim);background:rgba(255,255,255,.06);border:0;border-radius:9px;padding:10px 0;transition:background .12s,color .12s}
+#wbar .els button.on{background:var(--blue);color:#fff}
+#wbar .els button[data-k]{flex:.55;font-size:16px;line-height:1}
+#wbar button:active{filter:brightness(1.4)}
+#sheet[hidden]{display:none}
+#sheet .sh-bg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5)}
+#sheet .sh{position:fixed;left:8px;right:8px;bottom:calc(var(--bot) + 8px);z-index:31;background:#1c1c1f;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#sheet h3{margin:2px 4px 6px;font:700 14px ui-monospace,"Courier New",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .lbl{margin:4px 4px 0}
+#sheet .opt{font:600 16px -apple-system,system-ui;color:var(--text);background:rgba(255,255,255,.07);border:0;border-radius:12px;padding:13px}
+#sheet .opt.on{color:var(--blue)}#sheet .opt.danger{color:var(--red)}
 </style>
 </head>
 <body>
@@ -211,5 +262,6 @@ input.code:focus{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(94,123,255
 <div id="app"></div>
 <nav id="nav" hidden></nav>
 <script src="app.js"></script>
+<script src="write.js"></script>
 </body>
 </html>
