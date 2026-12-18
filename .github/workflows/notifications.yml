@@ -22,7 +22,7 @@ jobs:
           cp "$RUNNER_TEMP/sent.json" "$RUNNER_TEMP/sent.before.json"
       - name: Envoi
         env:
-          GY_KEY: ${{ secrets.GY_KEY }}
+          GY_KEY: ${{ secrets.GY_KEY_MOB }}
         run: python send.py "$RUNNER_TEMP/plan.txt" "$RUNNER_TEMP/sent.json"
       - name: Mémoriser ce qui est parti
         env:
