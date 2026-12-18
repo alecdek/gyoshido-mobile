@@ -1,0 +1,34 @@
+name: Notifications
+# Envoie les notifications programmées par Gyoshido quand le PC est éteint (voir send.py).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: notifications
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Planning
+        run: |
+          git fetch -q --depth=1 origin data && git show FETCH_HEAD:plan.txt > "$RUNNER_TEMP/plan.txt" || true
+          (git fetch -q --depth=1 origin sent && git show FETCH_HEAD:sent.json > "$RUNNER_TEMP/sent.json") || echo '{}' > "$RUNNER_TEMP/sent.json"
+          cp "$RUNNER_TEMP/sent.json" "$RUNNER_TEMP/sent.before.json"
+      - name: Envoi
+        env:
+          GY_KEY: ${{ secrets.GY_KEY }}
+        run: python send.py "$RUNNER_TEMP/plan.txt" "$RUNNER_TEMP/sent.json"
+      - name: Mémoriser ce qui est parti
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cmp -s "$RUNNER_TEMP/sent.json" "$RUNNER_TEMP/sent.before.json" && exit 0
+          mkdir "$RUNNER_TEMP/s" && cd "$RUNNER_TEMP/s" && git init -q && cp ../sent.json . && git add sent.json
+          git -c user.name=gyoshido -c user.email=actions@users.noreply.github.com commit -qm sent
+          git push -f -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/sent
