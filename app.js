@@ -150,7 +150,7 @@ function ring(cx, r, w, frac, color) {
 
 // bandeau défilant du haut, comme sur le PC
 function tape() {
-  const s = ST.snap || {}, B = s.bourse;
+  const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
   const items = [];
   if (B) {
     const up = B.c >= B.o, board = [{px: B.px, me: 1}, ...(B.riv || [])].sort((a, b) => b.px - a.px);
@@ -169,10 +169,10 @@ function tape() {
 function todayTab() {
   const s = ST.snap || {}, done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
   const fT = tgt ? done / tgt : (done > 0 ? 1 : 0), fW = wk[1] ? wk[0] / wk[1] : 0, fS = s.best ? (s.streak || 0) / Math.max(7, s.best) : 0;
-  const left = s.left ?? 0, owed = s.debt || 0, ri = rateIdx(left);
+  const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, ri = rateIdx(left);
   const debt = owed ? `<div class="debt${left ? "" : " paid"}">${left
-      ? L(`<b>Dette : ${fp(left)} p</b> · dont +${fp(s.interest)} p d'intérêts cette nuit${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
-          `<b>Debt: ${fp(left)} p</b> · incl. +${fp(s.interest)} p interest tonight${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
+      ? L(`<b>Dette : ${fp(left)} p</b>${s.interest ? ` · dont +${fp(s.interest)} p d'intérêts cette nuit` : ""}${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
+          `<b>Debt: ${fp(left)} p</b>${s.interest ? ` · incl. +${fp(s.interest)} p interest tonight` : ""}${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
       : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p caught up today`)}</div>` : "";
   const w7 = s.w7 || [], mx = Math.max(1, ...w7.map(x => x[1]));
   const days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
@@ -231,7 +231,7 @@ function bxChart(B, W, H) {
 }
 
 function bourseTab() {
-  const s = ST.snap || {}, B = s.bourse;
+  const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
   if (!B) return `${tape()}<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
   const R = B.riv || [], up = B.c >= B.o, first = n => (n || "").split(" ")[0];
   const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem}))].sort((a, b) => b.px - a.px);
@@ -295,7 +295,7 @@ function board() {
 
 function animate() {
   const ch = $("#bx-chart");
-  if (ch && ST.snap && ST.snap.bourse) ch.innerHTML = bxChart(ST.snap.bourse, ch.clientWidth || 340, ch.clientHeight || 230);
+  if (ch && ST.snap && ST.snap.bourse && ST.snap.bourse.px != null) ch.innerHTML = bxChart(ST.snap.bourse, ch.clientWidth || 340, ch.clientHeight || 230);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.querySelectorAll(".rg[data-da]").forEach(c => c.setAttribute("stroke-dasharray", c.dataset.da));
     document.querySelectorAll("[data-h]").forEach(e => e.style.height = e.dataset.h);
