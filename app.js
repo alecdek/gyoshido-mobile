@@ -16,15 +16,15 @@ const LOGO = `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradien
   <circle cx="66" cy="66" r="48" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="16"/>
   <path d="M66 18 A48 48 0 1 1 18 66" fill="none" stroke="url(#lg)" stroke-width="16" stroke-linecap="round"/></svg>`;
 
-// niveaux : chaque page écrite (à vie) rapporte de l'expérience ; niveau n atteint à 2,5·n·(n+1) pages
-const TITLES_FR = ["Page blanche", "Gribouilleur", "Stagiaire", "Rédacteur", "Script-doctor", "Scénariste", "Auteur", "Showrunner", "Auteur culte", "Légende"];
-const TITLES_EN = ["Blank page", "Doodler", "Intern", "Staff writer", "Script doctor", "Screenwriter", "Author", "Showrunner", "Cult author", "Legend"];
-function level(total) {
-  let n = 0; while (2.5 * (n + 1) * (n + 2) <= total) n++;
-  const lo = 2.5 * n * (n + 1), hi = 2.5 * (n + 1) * (n + 2);
-  return {n: n + 1, title: (EN() ? TITLES_EN : TITLES_FR)[Math.min(n, 9)], into: total - lo, need: hi - lo};
-}
-const RATING_C = {AAA: "#30D158", AA: "#7ee25a", A: "#A6FF00", BBB: "#FFD60A", BB: "#FF9F0A", B: "#FF6B3D", CCC: "#FF453A"};
+// notes de crédit, comme sur le PC : [note, dette en dessous de laquelle on l'a, taux par nuit]
+const RATINGS = [["AAA", 0.001, .05], ["AA", 2, .05], ["A", 5, .07], ["BBB", 8, .09], ["BB", 12, .11], ["B", 15, .13], ["CCC", Infinity, .15]];
+const RATING_COL = {AAA: "#A6FF00", AA: "#A6FF00", A: "#c6f432", BBB: "#ffd60a", BB: "#ff9f0a", B: "#ff6b3d", CCC: "#FA114F"};
+const rateIdx = owed => RATINGS.findIndex(r => owed < r[1]);
+const GYO_COL = "#0A84FF";
+const pc = v => { const x = Math.round(v - 100); return (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x) + " %"; };
+const dpc = (c, o) => { const x = Math.round((c / o - 1) * 1000) / 10; return (x > 0 ? "+" : x < 0 ? "−" : "") + fp(Math.abs(x)) + " %"; };
+const sh = d => new Date(d + "T12:00").toLocaleDateString(EN() ? "en" : "fr", {day: "numeric", month: "short"});
+const addDays = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 
 function ago(ts) {
   const m = Math.round((Date.now() / 1000 - ts) / 60);
@@ -130,76 +130,139 @@ function header() {
   return topBar(s.ts ? `<span class="pill${old ? " old" : ""}"><i></i>${ago(s.ts)}</span>` : "");
 }
 
-function ring(done, tgt) {
-  const R = 100, C = 2 * Math.PI * R, pct = tgt ? Math.min(1, done / tgt) : 0, over = tgt && done > tgt ? Math.min(1, done / tgt - 1) : 0;
-  return `<div class="ring"><svg viewBox="0 0 236 236"><defs>
-      <linearGradient id="rg" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset=".55" stop-color="#5E7BFF"/><stop offset="1" stop-color="#BF5AF2"/></linearGradient>
-      <linearGradient id="rg2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30D158"/><stop offset="1" stop-color="#A6FF00"/></linearGradient></defs>
-    <circle cx="118" cy="118" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="22"/>
-    <circle class="arc" data-to="${(C * (1 - pct)).toFixed(1)}" cx="118" cy="118" r="${R}" fill="none" stroke="url(#rg)" stroke-width="22" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/>
-    ${over ? `<circle class="arc" data-to="${(C * (1 - over)).toFixed(1)}" cx="118" cy="118" r="${R}" fill="none" stroke="url(#rg2)" stroke-width="22" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/>` : ""}
-    </svg><div class="in"><div class="big num" data-count="${done}">0</div><div class="of">/ ${fp(tgt)} ${L("pages", "pages")}</div>
-    <div class="pct">${Math.round((tgt ? done / tgt : 0) * 100)} %</div></div></div>`;
+// anneau façon Apple, comme sur le PC (au-delà d'un tour : cercle plein + bout lumineux)
+function ring(cx, r, w, frac, color) {
+  const C = 2 * Math.PI * r, f = Math.max(0, frac);
+  const track = `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-opacity=".18" stroke-width="${w}"/>`;
+  if (f <= 1) return track + `<circle class="rg" data-da="${Math.max(0.001, f * C)} ${C}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"
+      stroke-dasharray="0.001 ${C}" transform="rotate(-90 ${cx} ${cx})" style="transition:stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)"/>`;
+  const k = Math.ceil(f) - 1, t = f - k, a = t * 2 * Math.PI - Math.PI / 2;
+  const x = cx + r * Math.cos(a), y = cx + r * Math.sin(a), back = Math.min(t, .08) * C;
+  const L = Math.min(t, .3), N = 14;
+  const trail = Array.from({length: N}, (_, i) => { const q = (i + 1) / N, a0 = t - L + i * L / N, seg = L / N + .002;
+    return `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-dasharray="${seg * C} ${C}"
+      stroke-dashoffset="${-a0 * C}" transform="rotate(-90 ${cx} ${cx})" style="filter:brightness(${1 + .14 * q}) drop-shadow(0 0 ${2 + 5 * q}px ${color})"/>`; }).join("");
+  return track + `<g style="filter:drop-shadow(0 0 ${2 + 1.6 * Math.min(k, 6)}px ${color})">
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}"/>${trail}
+    <circle cx="${x}" cy="${y}" r="${w / 2}" fill="${color}" style="filter:drop-shadow(0 0 3px rgba(0,0,0,.7))"/>
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="${w + .5}" stroke-dasharray="${back} ${C}" stroke-dashoffset="${-(t * C - back)}" transform="rotate(-90 ${cx} ${cx})"/></g>`;
+}
+
+// bandeau défilant du haut, comme sur le PC
+function tape() {
+  const s = ST.snap || {}, B = s.bourse;
+  const items = [];
+  if (B) {
+    const up = B.c >= B.o, board = [{px: B.px, me: 1}, ...(B.riv || [])].sort((a, b) => b.px - a.px);
+    items.push(`<span><b>${esc(B.tk)}</b> ${pc(B.px)} <span class="${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)}</span></span>`,
+      `<span>${L("RANG", "RANK")} <b>${board.findIndex(x => x.me) + 1}/${board.length}</b></span>`,
+      ...(B.riv || []).map(r => `<span><b>${esc(r.tk)}</b> ${pc(r.px)} <span class="${r.px > B.px ? "dn" : "up"}">${r.px > B.px ? L("devant toi", "ahead of you") : L("derrière toi", "behind you")}</span></span>`),
+      `<span>${L("NOTE", "RATING")} <b style="color:${RATING_COL[B.rating] || "#fff"}">${B.rating}</b></span>`);
+  }
+  const left = s.left ?? s.debt ?? 0;
+  items.push(`<span>${L("DETTE", "DEBT")} <b>${fp(left)} p</b>${left ? ` <span class="dn">${Math.round(RATINGS[Math.max(0, rateIdx(left))][2] * 100)} %/${L("nuit", "night")}</span>` : ""}</span>`,
+    `<span>${L("OBJECTIF", "GOAL")} <b>${fp(s.target)} p</b></span>`, `<span>${L("SÉRIE", "STREAK")} <b>${s.streak || 0} ${L("j", "d")}</b></span>`);
+  const h = items.join("");
+  return `<div class="tape"><div class="tape-in" style="--tape-d:${Math.max(25, items.length * 5)}s">${h}${h}</div></div>`;
 }
 
 function todayTab() {
-  const s = ST.snap || {}, done = s.done || 0, tgt = s.target || 0, left = Math.max(0, tgt - done), ok = tgt && !left;
-  const lv = level(s.total || 0), b = s.bourse, rating = b && b.rating;
-  const w7 = s.w7 || [], days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
-  const metToday = ok;
-  const me = b && b.board ? b.board.findIndex(r => r.me) : -1, ahead = me > 0 ? b.board[me - 1] : null;
-  const quests = [
-    {i: "✍️", t: L(`Écrire ${fp(tgt)} p aujourd'hui`, `Write ${fp(tgt)} p today`), v: tgt ? done / tgt : 0, x: `${fp(done)}/${fp(tgt)}`},
-    {i: "🔥", t: s.streak ? L(`Garder ta série de ${s.streak} jours`, `Keep your ${s.streak}-day streak`) : L("Lancer une série", "Start a streak"), v: metToday ? 1 : 0, x: metToday ? "✓" : "0/1"},
-    s.debt ? {i: "💳", t: L(`Rembourser ta dette (${fp(s.debt)} p)`, `Pay off your debt (${fp(s.debt)} p)`), v: s.base && tgt > s.base ? Math.min(1, Math.max(0, done - s.base) / (tgt - s.base)) : 0,
-      x: `${Math.round(Math.min(1, s.base && tgt > s.base ? Math.max(0, done - s.base) / (tgt - s.base) : 0) * 100)} %`} : null,
-    ahead ? {i: "🏁", t: L(`Dépasser ${ahead.n}`, `Overtake ${ahead.n}`), v: Math.max(0, 1 - (ahead.px - b.board[me].px) / 5), x: `−${fp(ahead.px - b.board[me].px, 2)}`} : null,
-  ].filter(Boolean);
-  return `
-  <div class="card lvl">
-    <div class="badge"><svg viewBox="0 0 54 60"><defs><linearGradient id="bg" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset=".55" stop-color="#5E7BFF"/><stop offset="1" stop-color="#BF5AF2"/></linearGradient></defs>
-      <path d="M27 2 L51 15.5 V44.5 L27 58 L3 44.5 V15.5 Z" fill="url(#bg)" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/></svg><b>${lv.n}</b></div>
-    <div style="flex:1;min-width:0"><div class="t">${lv.title}</div>
-      <div class="s num">${L("Niveau", "Level")} ${lv.n} · ${fp(lv.into)} / ${fp(lv.need)} p ${L("vers le niveau", "to level")} ${lv.n + 1}</div>
-      <div class="xp"><i data-w="${Math.min(100, lv.into / lv.need * 100).toFixed(1)}%"></i></div></div>
+  const s = ST.snap || {}, done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
+  const fT = tgt ? done / tgt : (done > 0 ? 1 : 0), fW = wk[1] ? wk[0] / wk[1] : 0, fS = s.best ? (s.streak || 0) / Math.max(7, s.best) : 0;
+  const left = s.left ?? 0, owed = s.debt || 0, ri = rateIdx(left);
+  const debt = owed ? `<div class="debt${left ? "" : " paid"}">${left
+      ? L(`<b>Dette : ${fp(left)} p</b> · dont +${fp(s.interest)} p d'intérêts cette nuit${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
+          `<b>Debt: ${fp(left)} p</b> · incl. +${fp(s.interest)} p interest tonight${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
+      : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p caught up today`)}</div>` : "";
+  const w7 = s.w7 || [], mx = Math.max(1, ...w7.map(x => x[1]));
+  const days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
+  return `${tape()}
+  <div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${esc(s.proj || "")}</span></h2>
+    <div class="rings-row"><svg class="rings" viewBox="0 0 170 170">${ring(85, 72, 18, fT, "#FA114F") + ring(85, 51, 18, fW, "#A6FF00") + ring(85, 30, 18, fS, "#00E5FF")}</svg>
+      <div class="legend">
+        <div><div class="k">${L("Pages du jour", "Today's pages")}</div><div class="v">${fp(done)}<small> / ${fp(tgt)} p</small></div></div>
+        <div><div class="k">${L("Semaine", "Week")}</div><div class="v">${fp(wk[0])}<small> / ${fp(wk[1])} p</small></div></div>
+        <div><div class="k">${L("Série", "Streak")}</div><div class="v">${s.streak || 0}<small> ${L(`jour${s.streak > 1 ? "s" : ""}`, `day${s.streak > 1 ? "s" : ""}`)} · ${L("record", "best")} ${Math.max(s.best || 0, s.streak || 0)}</small></div></div>
+      </div></div>
+    ${debt}${s.why ? `<div class="why"><b>✦</b> ${esc(s.why)}</div>` : ""}
   </div>
-  <div class="card hero${ok ? " done" : ""}">
-    ${ring(done, tgt)}
-    <div class="goal">${ok ? L("Objectif atteint ! 🎉", "Goal reached! 🎉") : tgt ? L(`Encore ${fp(left)} p`, `${fp(left)} pages to go`) : L("Jour de repos", "Rest day")}
-      <small>${esc(s.proj || "")}${s.mins ? ` · ${s.mins >= 60 ? fp(s.mins / 60) + " h" : s.mins + " min"} ${L("dans Final Draft", "in Final Draft")}` : ""}</small></div>
-  </div>
-  <div class="tiles">
-    <div class="tile"><div class="k"><span class="flame">🔥</span>${L("Série", "Streak")}</div><div class="v num">${s.streak || 0}<small>${L("j", "d")}</small></div>
-      <div class="s">${L("Record", "Best")} ${Math.max(s.best || 0, s.streak || 0)} ${L("jours", "days")}</div></div>
-    <div class="tile"><div class="k">💳 ${L("Dette", "Debt")}</div><div class="v num" style="color:${s.debt ? "var(--orange)" : "var(--green)"}">${fp(s.debt || 0)}<small>p</small></div>
-      <div class="s">${rating ? `<span class="medal" style="background:${RATING_C[rating] || "#888"};height:20px;min-width:0;font-size:12px;border-radius:6px;padding:0 6px">${rating}</span> ` : ""}${s.debt && s.rate ? `${Math.round(s.rate * 100)} %/${L("nuit", "night")}` : L("rien à rembourser", "nothing owed")}</div></div>
-  </div>
-  ${w7.length ? `<div class="card"><h2>${L("7 derniers jours", "Last 7 days")}<span class="r num">${fp((s.week || [0])[0])} / ${fp((s.week || [0, 0])[1])} p ${L("cette semaine", "this week")}</span></h2>
-    <div class="week">${w7.map(([d, p, m]) => { const dd = new Date(d + "T12:00"); return `<div><div class="d">${days[dd.getDay()]}</div>
-      <div class="dot${m ? " met" : p > 0 ? " part" : ""}${d === today() ? " today" : ""}">${m ? "✓" : ""}</div><div class="p num">${p > 0 ? fp(p) : "·"}</div></div>`; }).join("")}</div></div>` : ""}
-  <div class="card"><h2>${L("Quêtes du jour", "Daily quests")}<span class="r">${quests.filter(q => q.v >= 1).length}/${quests.length}</span></h2>
-    ${quests.map(q => `<div class="quest${q.v >= 1 ? " ok" : ""}"><div class="qi">${q.v >= 1 ? "✅" : q.i}</div><div style="flex:1;min-width:0"><div class="t">${q.t}</div>
-      <div class="bar"><i data-w="${Math.min(100, q.v * 100).toFixed(1)}%" style="width:0"></i></div></div><div class="x num">${q.x}</div></div>`).join("")}</div>`;
+  ${w7.length ? `<div class="card"><h2>${L("7 derniers jours", "Last 7 days")}${s.mins ? `<span class="r">${s.mins >= 60 ? fp(s.mins / 60) + " h" : s.mins + " min"} ${L("dans FD aujourd'hui", "in FD today")}</span>` : ""}</h2>
+    <div class="bars">${w7.map(([d, p, m]) => `<div class="${d === s.day ? "td" : ""}"><span class="v">${p > 0 ? fp(p) : ""}</span>
+      <i class="${m ? "met" : ""}" data-h="${Math.max(3, p / mx * 78)}px" style="height:3px"></i><span class="d">${days[new Date(d + "T12:00").getDay()]}</span></div>`).join("")}</div></div>` : ""}`;
+}
+
+// courbes de la Bourse (comme le graphique du PC, sans le survol)
+function bxChart(B, W, H) {
+  const series = [...(B.riv || []).map(r => ({tk: r.tk, col: r.col || "#888", cs: r.cs, nem: r.nem})), {tk: B.tk, col: GYO_COL, cs: B.cs, me: 1}];
+  const n = Math.min(...series.map(x => x.cs.length)); series.forEach(x => x.cs = x.cs.slice(-n));
+  if (n < 2) return "";
+  const days = Array.from({length: n}, (_, i) => addDays(B.day0, i + (B.cs.length - n)));
+  const padR = 74, padB = 20, top = 10, chartB = H - padB;
+  const all = series.flatMap(x => x.cs), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
+  const mn = lo - span * .08, mx = hi + span * .1, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
+  const step = (W - padR) / (n - 1), x = i => i * step;
+  const path = pts => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`;
+    const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p;
+    return `C${p1[0] + (p[0] - p0[0]) / 6},${p1[1] + (p[1] - p0[1]) / 6} ${p[0] - (p3[0] - p1[0]) / 6},${p[1] - (p3[1] - p1[1]) / 6} ${p[0]},${p[1]}`; }).join("");
+  let g = `<defs><linearGradient id="bxA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GYO_COL}" stop-opacity=".22"/><stop offset="1" stop-color="${GYO_COL}" stop-opacity="0"/></linearGradient>
+    <filter id="bxG" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+  for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="0" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="2" y="${y(v) - 4}" fill="#6e6e73">${pc(v)}</text>`; }
+  const lab = Math.ceil(n / 4);
+  days.forEach((d, i) => { if ((n - 1 - i) % lab === 0) g += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle" fill="#6e6e73">${sh(d)}</text>`; });
+  if (mn < 100 && mx > 100) g += `<line x1="0" x2="${W - padR}" y1="${y(100)}" y2="${y(100)}" stroke="#a1a1a6" stroke-dasharray="2 5" opacity=".5"/>`;
+  const me = series[series.length - 1], mp = me.cs.map((c, i) => [x(i), y(c)]);
+  g += `<path d="${path(mp)} L${x(n - 1)},${chartB} L0,${chartB} Z" fill="url(#bxA)"/>`;
+  let cross = "";
+  series.slice(0, -1).forEach(sr => {
+    g += `<path d="${path(sr.cs.map((c, i) => [x(i), y(c)]))}" fill="none" stroke="${sr.col}" stroke-width="${sr.nem ? 2 : 1.6}" stroke-opacity=".85" ${sr.nem ? 'stroke-dasharray="6 4"' : ""} stroke-linecap="round"/>`;
+    for (let i = 1; i < n; i++) { const a0 = me.cs[i - 1] - sr.cs[i - 1], a1 = me.cs[i] - sr.cs[i];
+      if (a0 * a1 < 0) { const t = a0 / (a0 - a1); cross += `<circle cx="${x(i - 1) + t * step}" cy="${y(me.cs[i - 1] + t * (me.cs[i] - me.cs[i - 1]))}" r="4" fill="#161619" stroke="${a1 > 0 ? "#A6FF00" : sr.col}" stroke-width="2"/>`; } }
+  });
+  g += `<path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="6" opacity=".45" filter="url(#bxG)"/><path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="3" stroke-linecap="round"/>` + cross;
+  const ends = series.map(sr => ({sr, v: sr.cs[n - 1], yy: y(sr.cs[n - 1])})).sort((a, b) => a.yy - b.yy);
+  for (let i = 1; i < ends.length; i++) ends[i].yy = Math.max(ends[i].yy, ends[i - 1].yy + 21);
+  const over = ends[ends.length - 1].yy - (chartB - 10); if (over > 0) ends.forEach(e => e.yy -= over);
+  ends.forEach(e => { const px = x(n - 1), py = y(e.v), me = e.sr.me;
+    g += `<circle cx="${px}" cy="${py}" r="${me ? 5 : 3.5}" fill="${e.sr.col}"/><path d="M${px + 6},${py} L${W - padR + 6},${e.yy}" stroke="${e.sr.col}" stroke-opacity=".35" fill="none"/>
+      <rect x="${W - padR + 8}" y="${e.yy - 10}" width="${padR - 8}" height="20" rx="6" fill="${me ? e.sr.col : e.sr.col + "2e"}"/>
+      <text x="${W - padR + 14}" y="${e.yy + 4}" fill="${me ? "#fff" : e.sr.col}" style="font-weight:700;font-size:10.5px">${esc(e.sr.tk)}</text>
+      <text x="${W - 5}" y="${e.yy + 4}" text-anchor="end" fill="#fff" style="font-size:10.5px">${pc(e.v)}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 
 function bourseTab() {
-  const b = (ST.snap || {}).bourse;
-  if (!b || !b.board || !b.board.length) return `<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
-  const bd = b.board, me = bd.findIndex(r => r.me), top3 = [bd[1], bd[0], bd[2]];
-  const ahead = me > 0 ? bd[me - 1] : null, behind = bd[me + 1];
-  return `<div class="card">
-    <h2>${L("Classement", "Leaderboard")}<span class="r">${L("rang", "rank")} ${me + 1}/${bd.length}</span></h2>
-    <div class="podium">${top3.map((r, i) => r ? `<div class="pod p${[2, 1, 3][i]}${r.me ? " me" : ""}" style="--c:${esc(r.c || "#5E7BFF")}">
-      <div class="av">${esc(r.tk)}</div><div class="nm">${r.me ? L("Toi", "You") : esc(r.n)}</div><div class="px num">${fp(r.px, 2)}</div>
-      <div class="stand">${["🥈", "🥇", "🥉"][i]}</div></div>` : "<div></div>").join("")}</div>
-    ${bd.map((r, i) => `<div class="row${r.me ? " me" : ""}"><span class="rk">${i + 1}</span><span class="tk" style="color:${r.me ? "#fff" : esc(r.c || "#a1a1a6")}">${esc(r.tk)}</span>
-      <span class="n">${r.me ? L("Toi", "You") : esc(r.n)}</span><span class="px num">${fp(r.px, 2)}</span>
-      <span class="ch num ${r.ch >= 0 ? "up-c" : "dn-c"}">${r.ch >= 0 ? "▲" : "▼"} ${fp(Math.abs(r.ch * 100))} %</span></div>`).join("")}
-    <div class="chase">${ahead ? L(`🏁 <b>${fp(ahead.px - bd[me].px, 2)}</b> points derrière ${esc(ahead.n)}. Chaque page te rapproche.`, `🏁 <b>${fp(ahead.px - bd[me].px, 2)}</b> points behind ${esc(ahead.n)}. Every page gets you closer.`)
-      : L(`👑 En tête${behind ? ` avec <b>${fp(bd[me].px - behind.px, 2)}</b> points d'avance sur ${esc(behind.n)}` : ""}.`, `👑 In the lead${behind ? ` by <b>${fp(bd[me].px - behind.px, 2)}</b> points over ${esc(behind.n)}` : ""}.`)}</div>
-  </div>
-  ${b.rating ? `<div class="card" style="display:flex;align-items:center;gap:14px"><span class="medal" style="background:${RATING_C[b.rating] || "#888"};height:44px;min-width:62px;font-size:19px;border-radius:14px">${b.rating}</span>
-    <div><div style="font:700 16px var(--round)">${L("Note de crédit", "Credit rating")}</div><div style="color:var(--dim);font-size:13.5px">${ST.snap.debt ? L(`Dette ${fp(ST.snap.debt)} p · ${Math.round((ST.snap.rate || 0) * 100)} % d'intérêts par nuit`, `Debt ${fp(ST.snap.debt)} p · ${Math.round((ST.snap.rate || 0) * 100)}% interest per night`) : L("Aucune dette : note maximale.", "No debt: top rating.")}</div></div></div>` : ""}`;
+  const s = ST.snap || {}, B = s.bourse;
+  if (!B) return `${tape()}<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
+  const R = B.riv || [], up = B.c >= B.o, first = n => (n || "").split(" ")[0];
+  const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem}))].sort((a, b) => b.px - a.px);
+  const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
+  const toBetter = better ? Math.max(0, B.owed - better[1] + .01) : 0;
+  const P = B.bets, rv = tk => R.find(r => r.tk === tk) || {n: tk, col: "#a1a1a6"};
+  const bet = b => { const mine = b.by === "me", r = rv(mine ? b.rv : b.by), fn = esc(first(r.n));
+    const tag = b.wait ? L("En attente", "Waiting") : {open: L("En cours", "Live"), pending: L("Défi !", "Challenge!"), won: L("Gagné", "Won"), lost: L("Perdu", "Lost"), declined: L("Refusé", "Declined"), void: L("Annulé", "Void")}[b.st];
+    const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> of debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> of debt`)
+      : b.st === "pending" ? L("Réponds sur le PC.", "Answer on the PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
+      : L(`Gagné : <b>−${fp(b.stake * (b.odds || 1))} p</b> de dette · perdu : <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>−${fp(b.stake * (b.odds || 1))} p</b> of debt · lose: <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
+    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
+      <span class="what">${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}</span><span class="st">${st}</span></div>`; };
+  return `${tape()}<div class="card">
+    <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
+      <div class="bx-name">${L(`Depuis le ${sh(B.start)} · toi contre `, `Since ${sh(B.start)} · you vs `)}${R.map(r => esc(first(r.n))).join(L(" et ", " and "))}</div></div></div>
+    <div class="bx-quote"><span class="bx-price">${pc(B.px)}</span><span class="bx-chg ${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)} ${L("aujourd'hui", "today")}</span></div>
+    <div class="bx-live"><i></i>${L("En séance", "Market open")}</div>
+    <div class="bx-chart" id="bx-chart"></div>
+    <div class="lbl">${L("Classement en direct", "Live leaderboard")}</div>
+    ${board.map((x, i) => `<div class="bx-row${x.me ? " me" : ""}" style="--cc:${x.col}"><span class="pos">${i + 1}</span><i></i>
+      <span class="nm"><b>${esc(x.tk)}</b> ${esc(x.n)}${x.nem ? ` <em>${L("Némésis", "Nemesis")}</em>` : ""}</span><span class="px">${pc(x.px)}</span></div>`).join("")}
+    <div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
+      <div class="grade">${B.rating}${B.rating === "CCC" ? "<small>Junk</small>" : ""}</div>
+      <div class="sub">${B.owed ? L(`Dette ${fp(B.owed)} p · taux ${Math.round(B.rate * 100)} %/nuit`, `Debt ${fp(B.owed)} p · ${Math.round(B.rate * 100)}%/night`) : L("Aucune dette · meilleure note", "No debt · top rating")}</div>
+      <div class="bx-scale">${RATINGS.map((r, i) => `<i class="${i >= ri ? "on" : ""}"></i>`).reverse().join("")}</div>
+      ${better && B.owed ? `<div class="sub" style="margin-top:8px">${L(`Rembourse ${fp(toBetter)} p pour passer <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)} %/nuit)` : ""}`, `Pay back ${fp(toBetter)} p to reach <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)}%/night)` : ""}`)}</div>` : ""}
+    </div>
+    ${P && P.cur && P.cur.length ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : ""}</span></div>
+      ${P.cur.map(bet).join("")}` : ""}
+  </div>`;
 }
 
 function feedTab() {
@@ -231,30 +294,12 @@ function board() {
 }
 
 function animate() {
+  const ch = $("#bx-chart");
+  if (ch && ST.snap && ST.snap.bourse) ch.innerHTML = bxChart(ST.snap.bourse, ch.clientWidth || 340, ch.clientHeight || 230);
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    document.querySelectorAll(".arc[data-to]").forEach((c, i) => setTimeout(() => c.style.strokeDashoffset = c.dataset.to, i * 700));
-    document.querySelectorAll("[data-w]").forEach(e => e.style.width = e.dataset.w);
-    document.querySelectorAll("[data-count]").forEach(e => {
-      const to = +e.dataset.count, t0 = performance.now();
-      const f = t => { const k = Math.min(1, (t - t0) / 1200), v = to * (1 - Math.pow(1 - k, 3)); e.textContent = fp(v); if (k < 1) requestAnimationFrame(f); };
-      requestAnimationFrame(f);
-    });
+    document.querySelectorAll(".rg[data-da]").forEach(c => c.setAttribute("stroke-dasharray", c.dataset.da));
+    document.querySelectorAll("[data-h]").forEach(e => e.style.height = e.dataset.h);
   }));
-  const s = ST.snap || {};
-  if (TAB === "today" && s.target && s.done >= s.target && s.day === today() && localStorage.gyConf !== today()) {
-    localStorage.gyConf = today(); setTimeout(confetti, 900);
-  }
-}
-
-function confetti() {
-  const box = document.createElement("div"); box.className = "conf";
-  const cols = ["#0A84FF", "#5E7BFF", "#BF5AF2", "#30D158", "#FFD60A", "#FF375F"];
-  for (let i = 0; i < 70; i++) {
-    const c = document.createElement("i");
-    c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-delay:${Math.random() * .5}s;--dx:${(Math.random() - .5) * 160}px;--r:${Math.random() * 720 - 360}deg`;
-    box.appendChild(c);
-  }
-  document.body.appendChild(box); setTimeout(() => box.remove(), 3200);
 }
 
 // ---------------------------------------------------------------- écran de chargement (à chaque ouverture de l'app)
