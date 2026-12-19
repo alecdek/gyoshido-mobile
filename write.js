@@ -1,7 +1,8 @@
-// Gyoshido sur iPhone : écrire des scènes comme dans Final Draft, puis les envoyer au PC (Wi-Fi de la maison).
+// Gyoshido sur iPhone : écrire des scènes comme dans Final Draft, ou reprendre un vrai scénario commencé sur le PC.
+// Tout part chiffré sur GitHub (Gyoshido sur le PC le relève) ; la frappe est comptée comme le suivi de Final Draft.
 // Un seul bloc éditable (le clavier ne se ferme jamais en changeant d'élément) ; chaque ligne est un <p data-t="…">.
 // s Scene Heading · a Action · c Character · p Parenthetical · d Dialogue · t Transition
-const WR = {open: null, cur: null, last: 0, saveT: 0};
+const WR = {open: null, cur: null, last: 0, saveT: 0, ty: 0, de: 0, pa: 0, w: 0, inW: false};
 const ELS = [["s", () => L("Scène", "Scene")], ["a", () => L("Action", "Action")], ["c", () => L("Perso", "Char.")],
   ["p", () => "( )"], ["d", () => L("Dialogue", "Dialog.")], ["t", () => L("Trans.", "Trans.")]];
 const PH = {s: () => L("INT. LIEU - JOUR", "INT. PLACE - DAY"), a: () => L("Action", "Action"), c: () => L("PERSONNAGE", "CHARACTER"),
@@ -35,14 +36,18 @@ const sent = d => ((ST.snap && ST.snap.mi) || {})[d.id] >= d.ver;       // arriv
 const upped = d => d.up === d.ver;                                         // déposée sur GitHub
 const stOf = d => sent(d) ? ["ok", L("Sur le PC", "On PC")] : upped(d) ? ["up", L("En route", "On its way")] : ["", L("En attente", "Waiting")];
 const fpg = x => fp(x, x < 1 ? 2 : 1);
+const isScript = d => d && d.kind === "script";
+const todayOf = d => (d.days || {})[wday()] || [];
 function titleOf(d) {
+  if (isScript(d)) return projName(d.pid);
   const s = d.els.find(e => e[0] === "s" && e[1].trim());
   return s ? s[1].toUpperCase() : (d.els.find(e => e[1].trim()) || ["", L("Scène sans titre", "Untitled scene")])[1].slice(0, 60);
 }
 
 // ---------------------------------------------------------------- liste des scènes (onglet Écrire)
 function writeTab() {
-  const D = Object.values(docs()).sort((a, b) => b.upd - a.upd), P = projs();
+  const all = Object.values(docs()), D = all.filter(d => !isScript(d)).sort((a, b) => b.upd - a.upd), P = projs();
+  const SC = all.filter(isScript);
   const todo = D.filter(d => !sent(d)).length;
   const ln = ST.snap && ST.snap.ln;
   const head = `<div class="card"><h2>${L("Écrire", "Write")}<span class="r">${L("comme dans Final Draft", "like in Final Draft")}</span></h2>
@@ -60,7 +65,13 @@ function writeTab() {
       <div class="dt">${esc(titleOf(d))}</div>
       <div class="dm">${esc(projName(d.pid))} · ${fpg(pagesOf(d.els))} p · ${ago(d.upd / 1000)}
         <span class="st ${stOf(d)[0]}">${stOf(d)[1]}</span></div></div>`).join("");
-  return head + send + (D.length ? `<div class="card">${list}</div>` : "");
+  const scripts = ST.gh && P.length ? `<div class="card"><h2>${L("Reprendre un scénario", "Continue a script")}<span class="r">${L("dernière version enregistrée sur le PC", "last version saved on the PC")}</span></h2>
+    ${P.map(p => { const d = SC.find(x => x.pid === p[0]), t = d ? todayOf(d) : [];
+      return `<div class="doc" onclick="openScript(${p[0]})"><div class="dt">${esc(p[1])}</div>
+        <div class="dm">${d ? `${fpg(pagesOf(d.els))} p${t[2] ? ` · +${fpg(t[2])} p ${L("aujourd'hui", "today")}` : ""} · ${ago(d.upd / 1000)}
+          ${d.ver !== d.baseVer ? `<span class="st ${stOf(d)[0]}">${stOf(d)[1]}</span>` : `<span class="st ok">${L("= PC", "= PC")}</span>`}`
+          : L("Toucher pour l'ouvrir ici", "Tap to open it here")}</div></div>`; }).join("")}</div>` : "";
+  return head + scripts + send + (D.length ? `<div class="card"><h2>${L("Scènes", "Scenes")}</h2>${list}</div>` : "");
 }
 
 function newDoc(pid) {
@@ -76,10 +87,12 @@ function openDoc(id) {
   WR.open = id; WR.last = 0;
   nav.hidden = true;
   document.body.classList.add("writing");
-  app.innerHTML = `<div class="wtop"><button onclick="closeDoc()">‹ ${L("Scènes", "Scenes")}</button>
+  WR.script = isScript(d); WR.ty = WR.de = WR.pa = WR.w = 0; WR.inW = false;
+  app.innerHTML = `<div class="wtop"><button onclick="closeDoc()">‹ ${L("Écrire", "Write")}</button>
       <div class="wmid"><b>${esc(projName(d.pid))}</b><span id="wpg"></span></div>
       <button onclick="docMenu()">•••</button></div>
-    <div id="ed" contenteditable="true" autocapitalize="sentences" spellcheck="true">${d.els.map(([t, x]) => para(t, x)).join("")}</div>
+    ${isScript(d) ? `<div id="wnote"></div>` : ""}
+    <div id="ed" contenteditable="true" autocapitalize="sentences" spellcheck="true">${d.els.map(e => para(e[0], e[1], e[2], e[3])).join("")}</div>
     <div class="wpad"></div>`;
   let bar = $("#wbar");
   if (!bar) { bar = document.createElement("div"); bar.id = "wbar"; document.body.appendChild(bar); }
@@ -92,6 +105,10 @@ function openDoc(id) {
   updPages();
   const last = ed.lastElementChild;
   if (last && !d.els.some(e => e[1])) setTimeout(() => caretIn(last, 0), 60);   // scène neuve : clavier tout de suite
+  else if (isScript(d)) setTimeout(() => {   // scénario : là où tu t'es arrêté (sur le PC ou ici)
+    const p = ed.children[Math.min(d.cur ?? 0, ed.children.length - 1)];
+    if (p) { p.scrollIntoView({block: "center"}); p.classList.add("cur"); WR.cur = p; }
+  }, 0);
   else setTimeout(() => { scrollTo(0, 0); }, 0);
   onSel();
 }
@@ -102,13 +119,16 @@ function closeDoc() {
   document.body.classList.remove("writing");
   const bar = $("#wbar"); if (bar) bar.hidden = true;
   // une scène laissée vide disparaît
-  const D = docs(); for (const k in D) if (!D[k].els.some(e => e[1].trim())) delete D[k]; saveDocs(D);
+  const D = docs(); for (const k in D) if (!isScript(D[k]) && !D[k].els.some(e => e[1].trim())) delete D[k]; saveDocs(D);
   TAB = sessionStorage.gyTab = "write";
   render();
   syncUp();
 }
 function docMenu() {
   const d = docs()[WR.open]; if (!d) return;
+  if (isScript(d)) return sheet(`<h3>${esc(projName(d.pid))}</h3>
+    <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;line-height:1.4">${L("De retour sur Final Draft, Gyoshido te demandera quelle version garder : celle-ci ou celle du PC.", "Back in Final Draft, Gyoshido will ask which version to keep: this one or the PC's.")}</div>
+    <button class="opt danger" onclick="resetScript(${d.pid})">${L("Repartir de la version PC (efface les modifs iPhone)", "Start over from the PC version (drops iPhone edits)")}</button>`);
   const P = projs();
   sheet(`<h3>${esc(titleOf(d))}</h3>
     ${P.length > 1 ? `<div class="lbl">${L("Projet", "Project")}</div>${P.map(p => `<button class="opt${p[0] === d.pid ? " on" : ""}" onclick="moveDoc(${p[0]})">${esc(p[1])}</button>`).join("")}` : ""}
@@ -133,7 +153,7 @@ function delDoc() {
   sheetClose(); WR.open = null; closeDoc();
 }
 
-const para = (t, x) => `<p data-t="${t}"${x ? "" : ` class="e" data-ph="${esc(PH[t]())}"`}>${x ? esc(x) : "<br>"}</p>`;
+const para = (t, x, o, ot) => `<p data-t="${t}"${o != null ? ` data-o="${o}" data-ot="${esc(ot || "")}"` : ""}${t === "x" ? ' contenteditable="false"' : ""}${x || t === "x" ? "" : ` class="e" data-ph="${esc((PH[t] || PH.a)())}"`}>${x ? esc(x) : "<br>"}</p>`;
 const ed = () => $("#ed");
 function curP() {
   const s = getSelection(); if (!s.rangeCount) return null;
@@ -179,7 +199,19 @@ function newPara(after, t, text) {
   return p;
 }
 
+function countKeys(e) {   // ce que tu tapes, comme le suivi de Final Draft : signes, mots, effacements, collages
+  const it = e.inputType || "";
+  if (it === "insertFromPaste" || it === "insertFromDrop") { WR.pa += ((e.dataTransfer && e.dataTransfer.getData("text/plain")) || e.data || "").length; return; }
+  if (it === "insertParagraph" || it === "insertLineBreak") { if (WR.inW) WR.w++; WR.inW = false; return; }
+  if (it === "insertText" || it === "insertCompositionText" || it === "insertReplacementText") {
+    const t = e.data || ""; WR.ty += t.length;
+    for (const ch of t) { if (/[\s.,;:!?…)"»]/.test(ch)) { if (WR.inW) WR.w++; WR.inW = false; } else WR.inW = true; }
+    return;
+  }
+  if (it.startsWith("delete")) { const s = getSelection(); WR.de += s && !s.isCollapsed ? s.toString().length : 1; }
+}
 function onBefore(e) {
+  countKeys(e);
   const p = curP();
   if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") {
     e.preventDefault();
@@ -252,7 +284,10 @@ function changed() {
   WR.last = now;
   updPages();
 }
-function readEls() { return [...ed().children].map(p => [p.dataset.t || "a", txt(p).replace(/\u00a0/g, " ")]); }
+function readEls() {
+  return [...ed().children].map(p => { const x = [p.dataset.t || "a", txt(p).replace(/\u00a0/g, " ")];
+    return p.dataset.o != null ? [...x, +p.dataset.o, p.dataset.ot || ""] : WR.script ? [...x, null, ""] : x; });
+}
 function flushSave() {
   clearTimeout(WR.saveT);
   if (!WR.open || !ed()) return;
@@ -260,14 +295,29 @@ function flushSave() {
   const els = readEls();
   if (JSON.stringify(els) !== JSON.stringify(d.els)) {
     d.els = els; d.ver = Date.now(); d.upd = Date.now();
-    const day = wday(), cur = d.days[day] || [0, 0];
-    d.days[day] = [Math.round(pagesOf(els) * 1000) / 1000, Math.round((cur[1] + (WR.mins || 0)) * 10) / 10];
-    WR.mins = 0;
+    const pc = WR.cur && WR.cur.parentNode === ed() ? [...ed().children].indexOf(WR.cur) : -1;
+    if (pc >= 0) d.cur = pc;
+    const day = wday(), pg = pagesOf(els), r3 = x => Math.round(x * 1000) / 1000;
+    let cur = d.days[day] || [];
+    if (cur.length < 3) {   // ancien format [pages, minutes] : les pages déjà gagnées aujourd'hui restent comptées
+      const prev = Math.max(0, ...Object.keys(d.days).filter(k => k < day).map(k => d.days[k][0]));
+      cur = [cur[0] || 0, cur[1] || 0, isScript(d) ? 0 : Math.max(0, (cur[0] || 0) - prev), 0, 0, 0, 0];
+    }
+    // pages tapées = signes tapés ÷ signes par page de ce texte (≈ 1 150 pour un scénario)
+    const chars = els.reduce((n, e) => n + e[1].length, 0), cpp = pg >= 3 ? Math.max(600, chars / pg) : 1150;
+    d.days[day] = [r3(pg), Math.round((cur[1] + (WR.mins || 0)) * 10) / 10, r3(cur[2] + WR.ty / cpp),
+      cur[3] + WR.ty, cur[4] + WR.de, cur[5] + WR.pa, cur[6] + WR.w];
+    WR.mins = 0; WR.ty = WR.de = WR.pa = WR.w = 0;
     saveDocs(D);
-    clearTimeout(WR.upT); WR.upT = setTimeout(syncUp, 4000);
+    clearTimeout(WR.upT); WR.upT = setTimeout(syncUp, isScript(d) ? 8000 : 4000);
   }
 }
-function updPages() { const w = $("#wpg"); if (w) w.textContent = " · " + fpg(pagesOf(readEls())) + " p"; }
+function updPages() {   // au plus 2 fois par seconde (un scénario entier, c'est 2 000 paragraphes)
+  if (WR.pgT) return;
+  WR.pgT = setTimeout(() => { WR.pgT = 0; const w = $("#wpg"); if (!w || !ed()) return;
+    const d = docs()[WR.open] || {}, t = todayOf(d);
+    w.textContent = " · " + fpg(pagesOf(readEls())) + " p" + (t[2] ? ` · +${fpg(t[2])} p ${L("auj.", "today")}` : ""); }, 500);
+}
 
 // ---------------------------------------------------------------- barre au-dessus du clavier
 function suggest(p) {
@@ -300,6 +350,7 @@ function suggest(p) {
 }
 function applySug(v) {
   const p = curP(); if (!p) return;
+  WR.ty += v.trim().length; WR.w += v.trim().split(/\s+/).length;
   const t = p.dataset.t;
   if (t === "c") {   // nom choisi → ligne de dialogue, prête à écrire
     p.textContent = v; markEmpty(p);
@@ -400,8 +451,9 @@ async function syncUp() {
       localStorage.gyDel = JSON.stringify(JSON.parse(localStorage.gyDel || "[]").filter(x => x !== id));
     }
     for (const d0 of Object.values(docs())) {
-      if (upped(d0) || !d0.els.some(e => e[1].trim())) continue;
-      const d = {id: d0.id, pid: d0.pid, ver: d0.ver, created: d0.created, els: d0.els, days: d0.days};
+      if (upped(d0) || !d0.els.some(e => e[1].trim()) || (isScript(d0) && d0.ver === d0.baseVer)) continue;
+      const d = {id: d0.id, pid: d0.pid, ver: d0.ver, created: d0.created, upd: d0.upd, els: d0.els, days: d0.days,
+        ...(isScript(d0) ? {kind: "script", base: d0.base, cur: d0.cur} : {})};
       await putFile(d.id, await seal({docs: [d]}));
       const D = docs(); if (D[d.id] && D[d.id].ver === d.ver) { D[d.id].up = d.ver; saveDocs(D); }
     }
@@ -413,3 +465,63 @@ async function syncUp() {
 addEventListener("online", syncUp);
 function b64uBig(b) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+
+// ---------------------------------------------------------------- reprendre un scénario du PC
+async function unseal(text) {
+  const b = unb64u(text.trim());
+  const key = await crypto.subtle.importKey("raw", unb64u(ST.snap.ln[2]), "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b.slice(0, 12)}, key, b.slice(12));
+  return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text());
+}
+async function fetchScript(pid) {   // {sha, obj} de la dernière version enregistrée sur le PC
+  const r = await gh(`/contents/scripts/${pid}.txt?ref=scripts`);
+  if (r.status === 404) throw new Error(L("Pas encore de copie : enregistre le scénario dans Final Draft (PC allumé).", "No copy yet: save the script in Final Draft (PC on)."));
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  const j = await r.json();
+  let text = j.content ? atob(j.content.replace(/\s/g, "")) : "";
+  if (!text) text = await (await gh(`/contents/scripts/${pid}.txt?ref=scripts`, {headers: {"Accept": "application/vnd.github.raw"}})).text();
+  return {sha: j.sha, obj: await unseal(text)};
+}
+function scriptDoc(pid, sha, o) {   // les jours déjà comptés (frappe) restent : ils sont à toi, pas à la version
+  const now = Date.now(), prev = docs()["sc-" + pid];
+  return {id: "sc-" + pid, kind: "script", pid, base: o.hash, srcSha: sha, srcMtime: o.mtime, cast: o.cast, cur: o.cur,
+    els: o.els, ver: now, baseVer: now, created: prev ? prev.created : now, upd: now, days: prev ? prev.days : {}};
+}
+async function openScript(pid) {
+  const id = "sc-" + pid, D = docs();
+  let d = D[id];
+  const rj = (ST.snap && ST.snap.rj) || {};
+  if (d && rj[id] >= d.ver && d.ver !== d.baseVer) { d = null; toastW(L("Le PC a gardé sa version : tu repars de celle-ci.", "The PC kept its version: starting from it.")); }
+  if (!d) {
+    toastW(L("Ouverture du scénario…", "Opening the script…"));
+    try { const f = await fetchScript(pid); d = scriptDoc(pid, f.sha, f.obj); const D2 = docs(); D2[id] = d; saveDocs(D2); }
+    catch (e) { return toastW(String(e.message || e)); }
+    return openDoc(id);
+  }
+  openDoc(id);
+  // version plus récente sur le PC ?
+  try {
+    const f = await fetchScript(pid);
+    if (f.sha === d.srcSha || WR.open !== id) return;
+    const cur = docs()[id], ap = ((ST.snap && ST.snap.ap) || {})[id] >= cur.ver;
+    if (cur.ver === cur.baseVer || ap) {   // rien touché ici, ou déjà repris sur le PC : on passe à la version PC sans rien demander
+      const D3 = docs(); D3[id] = scriptDoc(pid, f.sha, f.obj); saveDocs(D3); WR.open = null; openDoc(id);
+    } else {
+      cur.newer = {sha: f.sha, mtime: f.obj.mtime};
+      const n = $("#wnote"); if (n) n.innerHTML = `<div class="wnote">${L("Le PC a une version plus récente", "The PC has a newer version")} (${new Date(f.obj.mtime * 1000).toLocaleString(EN() ? "en" : "fr", {weekday: "short", hour: "2-digit", minute: "2-digit"})}).
+        <button onclick="resetScript(${pid})">${L("Repartir de la version PC", "Use the PC version")}</button></div>`;
+    }
+  } catch (_) {}
+}
+async function resetScript(pid) {
+  if (!confirm(L("Effacer les modifications faites sur l'iPhone et repartir de la version du PC ?", "Drop the iPhone edits and start over from the PC version?"))) return;
+  sheetClose();
+  try {
+    const f = await fetchScript(pid), D = docs(); D["sc-" + pid] = scriptDoc(pid, f.sha, f.obj); saveDocs(D);
+    WR.open = null; openDoc("sc-" + pid);
+  } catch (e) { toastW(String(e.message || e)); }
+}
+function toastW(msg) {
+  let t = $("#wtoast"); if (!t) { t = document.createElement("div"); t.id = "wtoast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 3500);
+}

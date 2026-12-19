@@ -245,6 +245,13 @@ body.writing #app{padding-top:0}
 #sheet .lbl{margin:4px 4px 0}
 #sheet .opt{font:600 16px -apple-system,system-ui;color:var(--text);background:rgba(255,255,255,.07);border:0;border-radius:12px;padding:13px}
 #sheet .opt.on{color:var(--blue)}#sheet .opt.danger{color:var(--red)}
+#ed p[data-t="x"]{margin:1em 8% 0;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#8e8e93;font-size:13px;-webkit-user-select:none;user-select:none}
+#ed p[data-t="g"]{margin-top:1em;text-transform:uppercase}
+.wnote{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35);color:#ffb340;font-size:13px;line-height:1.4}
+.wnote button{display:block;margin-top:6px;background:none;border:0;color:var(--blue);font:600 14px -apple-system,system-ui;padding:0}
+#wtoast{position:fixed;left:50%;top:calc(var(--top) + 60px);transform:translate(-50%,-20px);z-index:40;background:#2c2c30;color:#fff;font:600 14px -apple-system,system-ui;
+  padding:10px 16px;border-radius:14px;max-width:86vw;text-align:center;opacity:0;pointer-events:none;transition:.25s}
+#wtoast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
