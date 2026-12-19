@@ -310,7 +310,9 @@ function flushSave() {
     d.days[day] = [r3(pg), Math.round((cur[1] + (WR.mins || 0)) * 10) / 10, r3(cur[2] + WR.ty / cpp),
       cur[3] + WR.ty, cur[4] + WR.de, cur[5] + WR.pa, cur[6] + WR.w];
     WR.mins = 0; WR.ty = WR.de = WR.pa = WR.w = 0;
+    d.pv = [...(d.pv || []), [d.ver, day, d.days[day][2]]].slice(-40);   // pages tapées à chaque version (pastille)
     saveDocs(D);
+    setBadge();
     clearTimeout(WR.upT); WR.upT = setTimeout(syncUp, isScript(d) ? 8000 : 4000);
   }
 }

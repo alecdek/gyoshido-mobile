@@ -132,12 +132,24 @@ function phonePages(day) {
   try { for (const d of Object.values(JSON.parse(localStorage.gyDocs || "{}"))) { const v = (d.days || {})[day]; if (v && v.length >= 3) n += Math.max(0, v[2]); } } catch (_) {}
   return n;
 }
+// pages tapées aujourd'hui sur l'iPhone que le PC n'a pas encore reçues (pour la pastille et l'anneau, en direct)
+function unsent(day) {
+  const mi = (ST.snap && ST.snap.mi) || {};
+  let n = 0;
+  try { for (const d of Object.values(JSON.parse(localStorage.gyDocs || "{}"))) {
+    const v = (d.days || {})[day]; if (!v || v.length < 3) continue;
+    if (!d.pv) { if ((mi[d.id] || 0) < d.ver) n += Math.max(0, v[2]); continue; }   // scène d'avant la pastille
+    const got = d.pv.filter(x => x[0] <= (mi[d.id] || 0) && x[1] === day).pop();
+    n += Math.max(0, v[2] - (got ? got[2] : 0));
+  } } catch (_) {}
+  return n;
+}
 function view() {
   const s0 = ST.snap || {};
   if (!s0.day || s0.err) return s0;
   const now = new Date(Date.now() - (s0.dh ?? 4) * 3600e3);
   const td = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (s0.day >= td) return s0;
+  if (s0.day >= td) { const x = unsent(s0.day); return x > 0.005 ? {...s0, done: (s0.done || 0) + x, left: Math.max(0, (s0.left || 0) - x)} : s0; }
   const s = {...s0, week: [...(s0.week || [0, 0])], w7: (s0.w7 || []).map(x => [...x]), est: 1, why: null, mins: 0};
   for (let i = 0; i < 60 && s.day < td; i++) {
     const met = (s.done || 0) >= (s.target || 0) - 1e-3;
@@ -380,9 +392,36 @@ function splash() {
   el.onclick = finish;
 }
 
+// pastille de l'icône : pages qui restent à écrire aujourd'hui (arrondi au-dessus), suit l'avancée en direct
+function setBadge() {
+  try {
+    if (!navigator.setAppBadge || !ST.snap || !ST.snap.day) return;
+    const v = view(), n = Math.ceil(Math.max(0, (v.target || 0) - (v.done || 0)) - 0.005);
+    n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge();
+  } catch (_) {}
+}
+// avancée du jour déposée par le PC (branche « live », toutes les minutes quand les pages bougent) : sans notification
+let liveAt = 0;
+async function pullLive() {
+  if (!ST.gh || !ST.snap || !ST.snap.ln || Date.now() - liveAt < 60e3 || !navigator.onLine) return;
+  liveAt = Date.now();
+  try {
+    const r = await gh("/contents/live.txt?ref=live", {headers: {"Accept": "application/vnd.github.raw"}});
+    if (!r.ok) return;
+    const o = await unseal(await r.text());
+    if (!o || o.err || (o.ts || 0) <= (ST.snap.ts || 0)) return;
+    const c = await caches.open("gy-state"), m = await c.match("state"), st = m ? await m.json() : {log: []};
+    if ((o.ts || 0) <= ((st.snap || {}).ts || 0)) return;
+    st.snap = o; await c.put("state", new Response(JSON.stringify(st), {headers: {"Content-Type": "application/json"}}));
+    if (!WR.open) render(); else { ST.snap = o; setBadge(); }
+  } catch (_) {}
+}
+setInterval(() => { if (!document.hidden) pullLive(); }, 120e3);
+
 async function render() {
-  try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
   await loadState();
+  setBadge();
+  setTimeout(pullLive, 800);
   if (WR.open) { if ($("#wpg")) return; WR.open = null; }   // en pleine écriture : on ne touche pas à l'éditeur
   setTimeout(syncUp, 1500);   // scènes pas encore déposées : on retente à chaque ouverture
   splash();
