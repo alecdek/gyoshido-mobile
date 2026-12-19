@@ -1,6 +1,6 @@
 // Gyoshido sur iPhone : reçoit les notifications (envoyées par Gyoshido sur le PC, ou par la tâche GitHub quand le
 // PC est éteint), garde le dernier résumé et l'historique pour le tableau de bord, et l'app hors ligne.
-const V = "gy-10";
+const V = "gy-11";
 const SHELL = ["./", "index.html", "app.js", "write.js", "manifest.webmanifest", "vapid.txt", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -32,11 +32,7 @@ self.addEventListener("push", e => {
     s.log = [{t: d.t, b: d.b, ts: d.ts || Math.floor(Date.now() / 1000), u: d.u}, ...(s.log || [])].slice(0, 40);
     s.got = Date.now();
     await setState(s);
-    // pastille sur l'icône : pages qui restent aujourd'hui (arrondi au-dessus)
-    try {
-      const left = d.snap && d.snap.target ? Math.ceil(Math.max(0, d.snap.target - d.snap.done)) : 0;
-      if (self.navigator.setAppBadge) left ? self.navigator.setAppBadge(left) : self.navigator.clearAppBadge();
-    } catch (_) {}
+    try { if (self.navigator.clearAppBadge) self.navigator.clearAppBadge(); } catch (_) {}   // pas de pastille chiffrée sur l'icône
     await self.registration.showNotification(d.t || "Gyoshido", {body: d.b || "", tag: d.tag || undefined, data: {u: d.u || ""},
       icon: "icons/icon-192.png"});
     for (const c of await self.clients.matchAll({type: "window"})) c.postMessage({gy: "update"});

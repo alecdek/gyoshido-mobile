@@ -125,6 +125,42 @@ async function link() {
 }
 
 // ---------------------------------------------------------------- tableau de bord
+// PC muet depuis un autre jour : on déroule les nuits manquées comme le PC (dette reportée + intérêts au taux de la
+// note, série remise à zéro si l'objectif n'est pas atteint), avec les pages écrites ici sur l'iPhone. Affiché « estimé ».
+function phonePages(day) {
+  let n = 0;
+  try { for (const d of Object.values(JSON.parse(localStorage.gyDocs || "{}"))) { const v = (d.days || {})[day]; if (v && v.length >= 3) n += Math.max(0, v[2]); } } catch (_) {}
+  return n;
+}
+function view() {
+  const s0 = ST.snap || {};
+  if (!s0.day || s0.err) return s0;
+  const now = new Date(Date.now() - (s0.dh ?? 4) * 3600e3);
+  const td = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (s0.day >= td) return s0;
+  const s = {...s0, week: [...(s0.week || [0, 0])], w7: (s0.w7 || []).map(x => [...x]), est: 1, why: null, mins: 0};
+  for (let i = 0; i < 60 && s.day < td; i++) {
+    const met = (s.done || 0) >= (s.target || 0) - 1e-3;
+    const rest = Math.max(0, (s.target || 0) - (s.done || 0));
+    const rate = RATINGS[Math.max(0, rateIdx(rest))][2];
+    const debt = rest > 1e-3 ? rest * (1 + rate) : 0;
+    s.streak = met ? (s.streak || 0) : 0;
+    s.ddays = debt ? (s.ddays || 0) + 1 : 0;
+    s.interest = debt ? Math.round(rest * rate * 100) / 100 : 0;
+    s.day = addDays(s.day, 1);
+    s.debt = Math.round(debt * 100) / 100;
+    s.target = (s.base || 0) + s.debt;
+    s.done = phonePages(s.day);
+    s.left = Math.max(0, s.debt - s.done);
+    s.rate = rate;
+    if (new Date(s.day + "T12:00").getDay() === 1) s.week[0] = 0;
+    s.week[0] += s.done;
+    s.w7.push([s.day, s.done, s.done >= s.target - 1e-3 ? 1 : 0]);
+    s.w7 = s.w7.slice(-7);
+  }
+  return s;
+}
+
 function header() {
   const s = ST.snap || {}, old = s.ts && Date.now() / 1000 - s.ts > 3 * 3600;
   return topBar(s.ts ? `<span class="pill${old ? " old" : ""}"><i></i>${ago(s.ts)}</span>` : "");
@@ -150,7 +186,7 @@ function ring(cx, r, w, frac, color) {
 
 // bandeau défilant du haut, comme sur le PC
 function tape() {
-  const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
+  const s = view(), B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
   const items = [];
   if (B) {
     const up = B.c >= B.o, board = [{px: B.px, me: 1}, ...(B.riv || [])].sort((a, b) => b.px - a.px);
@@ -167,7 +203,7 @@ function tape() {
 }
 
 function todayTab() {
-  const s = ST.snap || {}, done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
+  const s = view(), done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
   const fT = tgt ? done / tgt : (done > 0 ? 1 : 0), fW = wk[1] ? wk[0] / wk[1] : 0, fS = s.best ? (s.streak || 0) / Math.max(7, s.best) : 0;
   const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, ri = rateIdx(left);
   const debt = owed ? `<div class="debt${left ? "" : " paid"}">${left
@@ -289,7 +325,8 @@ function board() {
   const s = ST.snap || {};
   const waiting = !ST.got ? `<div class="card"><h2>${L("Presque prêt", "Almost there")}</h2><div style="color:var(--dim)">${L("Liaison envoyée. La première notification de Gyoshido remplira ce tableau de bord.", "Link sent. Gyoshido's first notification will fill this dashboard.")}</div>
     <button class="lnk" onclick="pairScreen()">${L("Recommencer la liaison", "Link again")}</button></div>` : "";
-  const stale = s.ts && Date.now() / 1000 - s.ts > 3 * 3600 ? `<div class="warn">⏳ ${L("Dernières nouvelles du PC", "Last news from the PC")} ${ago(s.ts)}${s.day && s.day !== today() ? L(" (un autre jour)", " (another day)") : ""}.</div>` : "";
+  const stale = view().est ? `<div class="est">≈ ${L("Données estimées, en attente du PC", "Estimated data, waiting for the PC")} · ${ago(s.ts)}</div>`
+    : s.ts && Date.now() / 1000 - s.ts > 3 * 3600 ? `<div class="warn">⏳ ${L("Dernières nouvelles du PC", "Last news from the PC")} ${ago(s.ts)}${s.day && s.day !== today() ? L(" (un autre jour)", " (another day)") : ""}.</div>` : "";
   app.innerHTML = header() + `<div class="page">${waiting}${stale}${s.ts ? {today: todayTab, bourse: bourseTab, write: writeTab, feed: feedTab}[TAB]() : TAB === "feed" ? feedTab() : TAB === "write" ? writeTab() : ""}</div>`;
   if (!splashing) animate();   // sinon : au moment où l'écran de chargement s'efface
 }
@@ -344,6 +381,7 @@ function splash() {
 }
 
 async function render() {
+  try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
   await loadState();
   if (WR.open) { if ($("#wpg")) return; WR.open = null; }   // en pleine écriture : on ne touche pas à l'éditeur
   setTimeout(syncUp, 1500);   // scènes pas encore déposées : on retente à chaque ouverture
