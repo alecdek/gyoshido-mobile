@@ -58,6 +58,8 @@ function writeTab() {
   const gh = ST.gh, wait = D.filter(d => !upped(d)).length;
   const send = !gh ? `<div class="card send"><div class="hint">${L("Pour envoyer tes scènes à Gyoshido sur le PC, ajoute la clé GitHub dans Gyoshido sur le PC (Réglages → Notifications → iPhone). Elle arrivera ici par notification.",
       "To send your scenes to Gyoshido on the PC, add the GitHub key in Gyoshido on the PC (Settings → Notifications → iPhone). It will arrive here by notification.")}</div></div>`
+    : WR.err && wait ? `<div class="card send"><div class="hint" style="color:var(--orange)">${L("Envoi bloqué", "Upload blocked")} : ${esc(WR.err)}</div>
+      <button class="btn" style="margin-top:10px" onclick="WR.err=null;board();syncUp()">${L("Réessayer", "Retry")}</button></div>`
     : D.length ? `<div class="card send"><div class="hint">${wait ? (navigator.onLine ? L("Envoi en cours…", "Sending…") : L(`${wait} scène${wait > 1 ? "s" : ""} partira${wait > 1 ? "ont" : ""} dès que le réseau revient.`, `${wait} scene${wait > 1 ? "s" : ""} will go as soon as you're online.`))
       : L("Tout est envoyé. Gyoshido range les pages dans « <i>scénario</i> – iPhone.fdx » et les compte dans ta journée, même si le PC est éteint pour l'instant.",
           "All sent. Gyoshido files the pages in “<i>script</i> – iPhone.fdx” and counts them in your day, even if the PC is off for now.")}</div></div>` : "";
@@ -439,7 +441,8 @@ async function putFile(id, text) {
     const cur = await gh(path + "?ref=inbox");
     if (cur.ok) r = await gh(path, {method: "PUT", body: body((await cur.json()).sha)});
   }
-  if (!r.ok) throw new Error("GitHub " + r.status);
+  if (!r.ok) { let m = ""; try { m = (await r.json()).message || ""; } catch (_) {}
+    throw new Error(`GitHub ${r.status}${m ? " · " + m : ""}`); }
   shas[id] = (await r.json()).content.sha; localStorage.gySha = JSON.stringify(shas);
 }
 async function syncUp() {
