@@ -1,6 +1,6 @@
 // Gyoshido sur iPhone : reçoit les notifications (envoyées par Gyoshido sur le PC, ou par la tâche GitHub quand le
 // PC est éteint), garde le dernier résumé et l'historique pour le tableau de bord, et l'app hors ligne.
-const V = "gy-7";
+const V = "gy-8";
 const SHELL = ["./", "index.html", "app.js", "write.js", "manifest.webmanifest", "vapid.txt", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -28,6 +28,7 @@ self.addEventListener("push", e => {
   e.waitUntil((async () => {
     const s = await getState();
     if (d.snap && (!s.snap || (d.snap.ts || 0) >= (s.snap.ts || 0))) s.snap = d.snap;
+    if (d.snap && d.snap.gh) s.gh = d.snap.gh;   // clé d'envoi des scènes (seulement dans les notifications venues du PC)
     s.log = [{t: d.t, b: d.b, ts: d.ts || Math.floor(Date.now() / 1000), u: d.u}, ...(s.log || [])].slice(0, 40);
     s.got = Date.now();
     await setState(s);

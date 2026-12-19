@@ -31,7 +31,9 @@ function pagesOf(els) {
   });
   return n / 55;
 }
-const sent = d => ((ST.snap && ST.snap.mi) || {})[d.id] >= d.ver;
+const sent = d => ((ST.snap && ST.snap.mi) || {})[d.id] >= d.ver;       // arrivée dans Gyoshido sur le PC
+const upped = d => d.up === d.ver;                                         // déposée sur GitHub
+const stOf = d => sent(d) ? ["ok", L("Sur le PC", "On PC")] : upped(d) ? ["up", L("En route", "On its way")] : ["", L("En attente", "Waiting")];
 const fpg = x => fp(x, x < 1 ? 2 : 1);
 function titleOf(d) {
   const s = d.els.find(e => e[0] === "s" && e[1].trim());
@@ -48,15 +50,16 @@ function writeTab() {
       ${P.length > 1 ? `<div class="pjs">${P.slice(1).map(p => `<button onclick="newDoc(${p[0]})">＋ ${esc(p[1])}</button>`).join("")}</div>` : ""}`
       : `<div style="color:var(--dim)">${L("La liste de tes projets arrivera avec la prochaine notification de Gyoshido.", "Your projects will arrive with Gyoshido's next notification.")}</div>`}
   </div>`;
-  const send = D.length ? `<div class="card send">
-      <button class="btn${todo ? "" : " off"}" onclick="sendDocs()" ${todo && ln ? "" : "disabled"}>${todo ? L(`Envoyer au PC · ${todo} scène${todo > 1 ? "s" : ""}`, `Send to PC · ${todo} scene${todo > 1 ? "s" : ""}`) : L("Tout est sur le PC ✓", "All on the PC ✓")}</button>
-      <div class="hint">${ln ? L("Sur le Wi-Fi de la maison, PC allumé. Gyoshido range les pages dans « <i>projet</i> – iPhone.fdx » et les compte dans ta journée.",
-        "On your home Wi-Fi, PC on. Gyoshido files the pages in “<i>project</i> – iPhone.fdx” and counts them in your day.")
-        : L("Mets à jour Gyoshido sur le PC : l'envoi arrivera avec sa prochaine notification.", "Update Gyoshido on the PC first.")}</div></div>` : "";
+  const gh = ST.gh, wait = D.filter(d => !upped(d)).length;
+  const send = !gh ? `<div class="card send"><div class="hint">${L("Pour envoyer tes scènes à Gyoshido sur le PC, ajoute la clé GitHub dans Gyoshido sur le PC (Réglages → Notifications → iPhone). Elle arrivera ici par notification.",
+      "To send your scenes to Gyoshido on the PC, add the GitHub key in Gyoshido on the PC (Settings → Notifications → iPhone). It will arrive here by notification.")}</div></div>`
+    : D.length ? `<div class="card send"><div class="hint">${wait ? (navigator.onLine ? L("Envoi en cours…", "Sending…") : L(`${wait} scène${wait > 1 ? "s" : ""} partira${wait > 1 ? "ont" : ""} dès que le réseau revient.`, `${wait} scene${wait > 1 ? "s" : ""} will go as soon as you're online.`))
+      : L("Tout est envoyé. Gyoshido range les pages dans « <i>scénario</i> – iPhone.fdx » et les compte dans ta journée, même si le PC est éteint pour l'instant.",
+          "All sent. Gyoshido files the pages in “<i>script</i> – iPhone.fdx” and counts them in your day, even if the PC is off for now.")}</div></div>` : "";
   const list = D.map(d => `<div class="doc" onclick="openDoc('${d.id}')">
       <div class="dt">${esc(titleOf(d))}</div>
       <div class="dm">${esc(projName(d.pid))} · ${fpg(pagesOf(d.els))} p · ${ago(d.upd / 1000)}
-        <span class="st ${sent(d) ? "ok" : ""}">${sent(d) ? L("Sur le PC", "On PC") : L("À envoyer", "To send")}</span></div></div>`).join("");
+        <span class="st ${stOf(d)[0]}">${stOf(d)[1]}</span></div></div>`).join("");
   return head + send + (D.length ? `<div class="card">${list}</div>` : "");
 }
 
@@ -102,6 +105,7 @@ function closeDoc() {
   const D = docs(); for (const k in D) if (!D[k].els.some(e => e[1].trim())) delete D[k]; saveDocs(D);
   TAB = sessionStorage.gyTab = "write";
   render();
+  syncUp();
 }
 function docMenu() {
   const d = docs()[WR.open]; if (!d) return;
@@ -260,6 +264,7 @@ function flushSave() {
     d.days[day] = [Math.round(pagesOf(els) * 1000) / 1000, Math.round((cur[1] + (WR.mins || 0)) * 10) / 10];
     WR.mins = 0;
     saveDocs(D);
+    clearTimeout(WR.upT); WR.upT = setTimeout(syncUp, 4000);
   }
 }
 function updPages() { const w = $("#wpg"); if (w) w.textContent = " · " + fpg(pagesOf(readEls())) + " p"; }
@@ -351,20 +356,60 @@ if (window.visualViewport) { visualViewport.addEventListener("resize", placeBar)
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
 addEventListener("pagehide", flushSave);
 
-// ---------------------------------------------------------------- envoi au PC (Wi-Fi de la maison)
-async function sendDocs() {
-  flushSave();
-  const ln = ST.snap && ST.snap.ln; if (!ln) return;
-  const D = Object.values(docs()).filter(d => !sent(d) && d.els.some(e => e[1].trim()));
-  const body = JSON.stringify({docs: D.map(d => ({id: d.id, pid: d.pid, ver: d.ver, created: d.created, els: d.els, days: d.days})),
-    del: JSON.parse(localStorage.gyDel || "[]")});
-  const z = new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
-  const key = await crypto.subtle.importKey("raw", unb64u(ln[2]), "AES-GCM", false, ["encrypt"]);
+// ---------------------------------------------------------------- envoi (GitHub, branche « inbox » du dépôt)
+// Chaque scène = un fichier inbox/<id>.txt, chiffré (AES-GCM, clé « lt » de Gyoshido) : le dépôt est public.
+// Gyoshido sur le PC relève la branche au démarrage puis toutes les 3 min. Une scène supprimée = un fichier « del ».
+async function seal(obj) {
+  const z = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  const key = await crypto.subtle.importKey("raw", unb64u(ST.snap.ln[2]), "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, z));
   const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
-  localStorage.gySending = Date.now();
-  location.href = `http://${ln[0]}:${ln[1]}/in?x=${b64uBig(all)}`;
+  return b64uBig(all);
 }
+async function gh(path, opt = {}) {
+  const [repo, tok] = ST.gh;
+  return fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, cache: "no-store",
+    headers: {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", ...(opt.body ? {"Content-Type": "application/json"} : {})}});
+}
+async function putFile(id, text) {
+  const shas = JSON.parse(localStorage.gySha || "{}"), path = `/contents/inbox/${id}.txt`;
+  const body = sha => JSON.stringify({message: "scène", branch: "inbox", content: btoa(text), ...(sha ? {sha} : {})});
+  let r = await gh(path, {method: "PUT", body: body(shas[id])});
+  if (r.status === 404 || r.status === 422) {   // branche absente, ou fichier déjà là : on regarde où on en est
+    const cur = await gh(path + "?ref=inbox");
+    if (cur.ok) r = await gh(path, {method: "PUT", body: body((await cur.json()).sha)});
+    else {
+      const main = await (await gh("/git/ref/heads/main")).json();
+      await gh("/git/refs", {method: "POST", body: JSON.stringify({ref: "refs/heads/inbox", sha: main.object.sha})});
+      r = await gh(path, {method: "PUT", body: body()});
+    }
+  } else if (r.status === 409) {
+    const cur = await gh(path + "?ref=inbox");
+    if (cur.ok) r = await gh(path, {method: "PUT", body: body((await cur.json()).sha)});
+  }
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  shas[id] = (await r.json()).content.sha; localStorage.gySha = JSON.stringify(shas);
+}
+async function syncUp() {
+  if (WR.syncing || !ST.gh || !(ST.snap && ST.snap.ln) || !navigator.onLine) return;
+  WR.syncing = true;
+  try {
+    for (const id of JSON.parse(localStorage.gyDel || "[]")) {
+      await putFile(id, await seal({del: [id]}));
+      localStorage.gyDel = JSON.stringify(JSON.parse(localStorage.gyDel || "[]").filter(x => x !== id));
+    }
+    for (const d0 of Object.values(docs())) {
+      if (upped(d0) || !d0.els.some(e => e[1].trim())) continue;
+      const d = {id: d0.id, pid: d0.pid, ver: d0.ver, created: d0.created, els: d0.els, days: d0.days};
+      await putFile(d.id, await seal({docs: [d]}));
+      const D = docs(); if (D[d.id] && D[d.id].ver === d.ver) { D[d.id].up = d.ver; saveDocs(D); }
+    }
+    WR.err = null;
+  } catch (e) { WR.err = String(e.message || e); }
+  WR.syncing = false;
+  if (!WR.open && TAB === "write" && !document.hidden) board();
+}
+addEventListener("online", syncUp);
 function b64uBig(b) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }

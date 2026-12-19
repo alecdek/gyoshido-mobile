@@ -346,6 +346,7 @@ function splash() {
 async function render() {
   await loadState();
   if (WR.open) { if ($("#wpg")) return; WR.open = null; }   // en pleine écriture : on ne touche pas à l'éditeur
+  setTimeout(syncUp, 1500);   // scènes pas encore déposées : on retente à chaque ouverture
   splash();
   if (!standalone() && isIOS) return installScreen();
   if (!localStorage.gySub && !ST.got) return standalone() ? pairScreen() : installScreen();
