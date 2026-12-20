@@ -20,6 +20,10 @@ const LOGO = `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradien
 const RATINGS = [["AAA", 0.001, .05], ["AA", 2, .05], ["A", 5, .07], ["BBB", 8, .09], ["BB", 12, .11], ["B", 15, .13], ["CCC", Infinity, .15]];
 const RATING_COL = {AAA: "#A6FF00", AA: "#A6FF00", A: "#c6f432", BBB: "#ffd60a", BB: "#ff9f0a", B: "#ff6b3d", CCC: "#FA114F"};
 const rateIdx = owed => RATINGS.findIndex(r => owed < r[1]);
+// phase Outline (projet en cours sur le PC) : l'objectif du jour se lit en minutes de travail ; le PC envoie le score du
+// jour (pages + outline), converti ici : objectif de minutes ÷ objectif de pages du jour
+const olPer = s => s && s.ol && s.base > 0 ? s.ol.mg / s.base : 0;
+const mn = m => { m = Math.round(m); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
 const GYO_COL = "#0A84FF";
 const pc = v => { const x = Math.round(v - 100); return (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x) + " %"; };
 const dpc = (c, o) => { const x = Math.round((c / o - 1) * 1000) / 10; return (x > 0 ? "+" : x < 0 ? "−" : "") + fp(Math.abs(x)) + " %"; };
@@ -167,7 +171,8 @@ function view() {
     s.rate = rate;
     if (new Date(s.day + "T12:00").getDay() === 1) s.week[0] = 0;
     s.week[0] += s.done;
-    s.w7.push([s.day, s.done, s.done >= s.target - 1e-3 ? 1 : 0]);
+    s.w7.push([s.day, s.done, s.done >= s.target - 1e-3 ? 1 : 0, 0]);
+    if (s.ol) s.ol = {...s.ol, tm: 0};
     s.w7 = s.w7.slice(-7);
   }
   return s;
@@ -207,9 +212,10 @@ function tape() {
       ...(B.riv || []).map(r => `<span><b>${esc(r.tk)}</b> ${pc(r.px)} <span class="${r.px > B.px ? "dn" : "up"}">${r.px > B.px ? L("devant toi", "ahead of you") : L("derrière toi", "behind you")}</span></span>`),
       `<span>${L("NOTE", "RATING")} <b style="color:${RATING_COL[B.rating] || "#fff"}">${B.rating}</b></span>`);
   }
-  const left = s.left ?? s.debt ?? 0;
-  items.push(`<span>${L("DETTE", "DEBT")} <b>${fp(left)} p</b>${left ? ` <span class="dn">${Math.round(RATINGS[Math.max(0, rateIdx(left))][2] * 100)} %/${L("nuit", "night")}</span>` : ""}</span>`,
-    `<span>${L("OBJECTIF", "GOAL")} <b>${fp(s.target)} p</b></span>`, `<span>${L("SÉRIE", "STREAK")} <b>${s.streak || 0} ${L("j", "d")}</b></span>`);
+  const left = s.left ?? s.debt ?? 0, per = olPer(s);
+  if (per) items.unshift(`<span>OUTLINE <b>${esc(s.ol.n)}</b></span>`);
+  items.push(`<span>${L("DETTE", "DEBT")} <b>${per ? mn(left * per) : fp(left) + " p"}</b>${left ? ` <span class="dn">${Math.round(RATINGS[Math.max(0, rateIdx(left))][2] * 100)} %/${L("nuit", "night")}</span>` : ""}</span>`,
+    `<span>${L("OBJECTIF", "GOAL")} <b>${per ? mn(s.target * per) : fp(s.target) + " p"}</b></span>`, `<span>${L("SÉRIE", "STREAK")} <b>${s.streak || 0} ${L("j", "d")}</b></span>`);
   const h = items.join("");
   return `<div class="tape"><div class="tape-in" style="--tape-d:${Math.max(25, items.length * 5)}s">${h}${h}</div></div>`;
 }
@@ -217,26 +223,30 @@ function tape() {
 function todayTab() {
   const s = view(), done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
   const fT = tgt ? done / tgt : (done > 0 ? 1 : 0), fW = wk[1] ? wk[0] / wk[1] : 0, fS = s.best ? (s.streak || 0) / Math.max(7, s.best) : 0;
-  const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, ri = rateIdx(left);
-  const debt = owed ? `<div class="debt${left ? "" : " paid"}">${left
+  const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, ri = rateIdx(left), per = olPer(s);
+  const debt = owed && per ? `<div class="debt${left ? "" : " paid"}">${left
+      ? L(`<b>Dette : ${mn(left * per)}</b> de travail${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${mn(s.ol.mg)} + dette ${mn(owed * per)}. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
+          `<b>Debt: ${mn(left * per)}</b> of work${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${mn(s.ol.mg)} + debt ${mn(owed * per)}. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
+      : L(`<b>Dette remboursée</b> · ${mn(owed * per)} rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${mn(owed * per)} caught up today`)}</div>` : owed ? `<div class="debt${left ? "" : " paid"}">${left
       ? L(`<b>Dette : ${fp(left)} p</b>${s.interest ? ` · dont +${fp(s.interest)} p d'intérêts cette nuit` : ""}${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
           `<b>Debt: ${fp(left)} p</b>${s.interest ? ` · incl. +${fp(s.interest)} p interest tonight` : ""}${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
       : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p caught up today`)}</div>` : "";
-  const w7 = s.w7 || [], mx = Math.max(1, ...w7.map(x => x[1]));
+  const bv = x => per ? (x[3] || 0) : x[1], w7 = s.w7 || [], mx = Math.max(per ? 30 : 1, ...w7.map(bv));
   const days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
   return `${tape()}
-  <div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${esc(s.proj || "")}</span></h2>
+  <div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${per ? esc(s.ol.n) + " · Outline" : esc(s.proj || "")}</span></h2>
     <div class="rings-row"><svg class="rings" viewBox="0 0 170 170">${ring(85, 72, 18, fT, "#FA114F") + ring(85, 51, 18, fW, "#A6FF00") + ring(85, 30, 18, fS, "#00E5FF")}</svg>
       <div class="legend">
-        <div><div class="k">${L("Pages du jour", "Today's pages")}</div><div class="v">${fp(done)}<small> / ${fp(tgt)} p</small></div></div>
+        ${per ? `<div><div class="k">${L("Outline du jour", "Today's outline")}</div><div class="v">${Math.round(done * per)}<small> / ${Math.round(tgt * per)} min</small></div></div>`
+          : `<div><div class="k">${L("Pages du jour", "Today's pages")}</div><div class="v">${fp(done)}<small> / ${fp(tgt)} p</small></div></div>`}
         <div><div class="k">${L("Semaine", "Week")}</div><div class="v">${fp(wk[0])}<small> / ${fp(wk[1])} p</small></div></div>
         <div><div class="k">${L("Série", "Streak")}</div><div class="v">${s.streak || 0}<small> ${L(`jour${s.streak > 1 ? "s" : ""}`, `day${s.streak > 1 ? "s" : ""}`)} · ${L("record", "best")} ${Math.max(s.best || 0, s.streak || 0)}</small></div></div>
       </div></div>
     ${debt}${s.why ? `<div class="why"><b>✦</b> ${esc(s.why)}</div>` : ""}
   </div>
-  ${w7.length ? `<div class="card"><h2>${L("7 derniers jours", "Last 7 days")}${s.mins ? `<span class="r">${s.mins >= 60 ? fp(s.mins / 60) + " h" : s.mins + " min"} ${L("dans FD aujourd'hui", "in FD today")}</span>` : ""}</h2>
-    <div class="bars">${w7.map(([d, p, m]) => `<div class="${d === s.day ? "td" : ""}"><span class="v">${p > 0 ? fp(p) : ""}</span>
-      <i class="${m ? "met" : ""}" data-h="${Math.max(3, p / mx * 78)}px" style="height:3px"></i><span class="d">${days[new Date(d + "T12:00").getDay()]}</span></div>`).join("")}</div></div>` : ""}`;
+  ${w7.length ? `<div class="card"><h2>${per ? L("Outline · 7 derniers jours", "Outline · last 7 days") : L("7 derniers jours", "Last 7 days")}${s.mins ? `<span class="r">${s.mins >= 60 ? fp(s.mins / 60) + " h" : s.mins + " min"} ${L("dans FD aujourd'hui", "in FD today")}</span>` : ""}</h2>
+    <div class="bars">${w7.map(x => { const [d, p, m] = x, v = bv(x); return `<div class="${d === s.day ? "td" : ""}"><span class="v">${v > 0 ? (per ? Math.round(v) + "′" : fp(v)) : ""}</span>
+      <i class="${m ? "met" : ""}" data-h="${Math.max(3, v / mx * 78)}px" style="height:3px"></i><span class="d">${days[new Date(d + "T12:00").getDay()]}</span></div>`; }).join("")}</div></div>` : ""}`;
 }
 
 // courbes de la Bourse (comme le graphique du PC, sans le survol)
@@ -396,7 +406,7 @@ function splash() {
 function setBadge() {
   try {
     if (!navigator.setAppBadge || !ST.snap || !ST.snap.day) return;
-    const v = view(), n = Math.ceil(Math.max(0, (v.target || 0) - (v.done || 0)) - 0.005);
+    const v = view(), per = olPer(v) || 1, n = Math.ceil(Math.max(0, (v.target || 0) - (v.done || 0)) * per - 0.005);   // outline : en minutes
     n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge();
   } catch (_) {}
 }

@@ -1,6 +1,6 @@
 // Gyoshido sur iPhone : reçoit les notifications (envoyées par Gyoshido sur le PC, ou par la tâche GitHub quand le
 // PC est éteint), garde le dernier résumé et l'historique pour le tableau de bord, et l'app hors ligne.
-const V = "gy-12";
+const V = "gy-13";
 const SHELL = ["./", "index.html", "app.js", "write.js", "manifest.webmanifest", "vapid.txt", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -34,7 +34,8 @@ self.addEventListener("push", e => {
     await setState(s);
     // pastille sur l'icône : pages qui restent aujourd'hui (arrondi au-dessus) ; l'app la tient à jour ensuite
     try {
-      const left = d.snap && d.snap.target ? Math.ceil(Math.max(0, d.snap.target - d.snap.done) - 0.005) : 0;
+      const sn = d.snap || {}, per = sn.ol && sn.base > 0 ? sn.ol.mg / sn.base : 1;   // phase Outline : minutes qui restent
+      const left = sn.target ? Math.ceil(Math.max(0, sn.target - sn.done) * per - 0.005) : 0;
       if (d.snap && self.navigator.setAppBadge) left ? self.navigator.setAppBadge(left) : self.navigator.clearAppBadge();
     } catch (_) {}
     await self.registration.showNotification(d.t || "Gyoshido", {body: d.b || "", tag: d.tag || undefined, data: {u: d.u || ""},
