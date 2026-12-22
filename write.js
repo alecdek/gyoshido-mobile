@@ -425,7 +425,7 @@ async function seal(obj) {
 async function gh(path, opt = {}) {
   const [repo, tok] = ST.gh;
   return fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, cache: "no-store",
-    headers: {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", ...(opt.body ? {"Content-Type": "application/json"} : {})}});
+    headers: {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", ...(opt.body ? {"Content-Type": "application/json"} : {}), ...(opt.headers || {})}});
 }
 async function putFile(id, text, dir = "inbox") {
   const shas = JSON.parse(localStorage.gySha || "{}"), path = `/contents/${dir}/${id}.txt`;

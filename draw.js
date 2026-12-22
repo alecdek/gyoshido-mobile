@@ -40,7 +40,7 @@ function openDraw() {
     return "none";
   }
   function hang() {
-    if (pc) { const p = pc; say({bye: 1}); setTimeout(() => p.close(), 200); }   // le PC rend la main tout de suite
+    if (pc) { const p = pc; say({bye: 1}); dc.onclose = dc.onmessage = null; setTimeout(() => p.close(), 200); }   // le PC rend la main tout de suite
     pc = dc = null; ok = false; cur = null; pts.clear(); ges = null; }
   async function connect() {
     const me = ++run; hang(); trail = []; sent = inPic = 0; need = 0;
