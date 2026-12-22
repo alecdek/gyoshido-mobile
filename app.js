@@ -447,6 +447,6 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !WR.open && !DR.open) location.reload(); });
   navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.gy === "update") render(); });
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && document.readyState !== "loading") render(); });
 setInterval(() => { const p = document.querySelector(".pill"); if (!document.hidden && p && ST.snap) p.lastChild.textContent = ago(ST.snap.ts); }, 60000);
-render();
+addEventListener("DOMContentLoaded", render);   // write.js et draw.js sont chargés après ce fichier
