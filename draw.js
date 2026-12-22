@@ -83,7 +83,7 @@ function openDraw() {
   }, 2500);
 
   // ---------------------------------------------------------------- mise en page : toujours à l'horizontale
-  let pic = null, sharp = false, sx = 0, ar = 16 / 9, W = 1, H = 1, D = 1, Z = 1, ox = 0, oy = 0, turned = false, A = {x: 0, y: 0, w: 1, h: 1};   // A : place de la planche
+  let pic = null, sharp = false, sx = 0, ar = 16 / 9, W = 1, H = 1, D = 1, Z = 1, ox = 0, oy = 0, turned = false, rise = 0, A = {x: 0, y: 0, w: 1, h: 1};   // A : place de la planche ; rise : remontée quand le clavier cacherait le texte
   const inset = k => parseFloat(getComputedStyle(box).getPropertyValue("padding-" + k)) || 0;
   function layout() {
     const r = box.getBoundingClientRect(); turned = r.height > r.width;   // rotation verrouillée : on tourne l'écran nous-mêmes
@@ -96,9 +96,10 @@ function openDraw() {
     A = {x: flip ? strip : notch, y: 0, w: W - notch - strip, h: H};
     for (const c of [img, ink]) { c.width = W * D; c.height = H * D; }
     clamp(); draw(); if (built !== TW) build(); else place(true);
+    if (ed) { mode(); typed(); }
   }
   const loc = e => { const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return turned ? [y, r.width - x] : [x, y]; };
-  function base() { const w = Math.min(A.w, A.h * ar) * Z, h = w / ar; return {w, h, x: A.x + (A.w - w) / 2 + ox + sx, y: A.y + (A.h - h) / 2 + oy}; }
+  function base() { const w = Math.min(A.w, A.h * ar) * Z, h = w / ar; return {w, h, x: A.x + (A.w - w) / 2 + ox + sx, y: A.y + (A.h - h) / 2 + oy - rise}; }
   function clamp() {
     Z = Math.max(1, Math.min(8, Z)); const b = base(), mx = Math.max(0, (b.w - A.w) / 2), my = Math.max(0, (b.h - A.h) / 2);
     ox = Math.max(-mx, Math.min(mx, ox)); oy = Math.max(-my, Math.min(my, oy));
@@ -311,32 +312,97 @@ function openDraw() {
   sz.onpointerup = sz.onpointercancel = () => { if (!sd) return; sd = false; cmd("z", px()); drawInk(); };
   // ---------------------------------------------------------------- textes : tx[slide] = [[id, x, y, texte]…], x et y de 0 à 1
   let tx = {}, td = null, ed = null; const TB = q(".dtx");
-  const wrap = t => [].concat(...t.split("\n").map(p => { const o = [""]; for (const w of p.split(" ")) { const l = o[o.length - 1]; if (l && (l + " " + w).length > 30) o.push(w); else o[o.length - 1] = l ? l + " " + w : w; } return o; })).join("\n");
+  const wrap = t => [].concat(...t.split("\n").map(p => { const o = [""]; for (const w of p.split(" ")) { const l = o[o.length - 1]; if (l && (l + " " + w).replace("\u2060", "").length > 30) o.push(w); else o[o.length - 1] = l ? l + " " + w : w; } return o; })).join("\n");
   function texts() {
     if (td) return; TB.innerHTML = "";
     for (const it of tx[id()] || []) {
+      if (ed && ed.it && ed.it[0] === it[0]) continue;   // en train d'être réécrit
       const e = document.createElement("div"); e.textContent = wrap(it[3]); e.style.left = it[1] * 100 + "%"; e.style.top = it[2] * 100 + "%"; TB.append(e);
-      e.onpointerdown = v => { v.preventDefault(); v.stopPropagation(); if (!ok || pts.size || td) return; flush(); pal(false); pop(-1); try { e.setPointerCapture(v.pointerId); } catch (_) {} const [x, y] = loc(v); td = {e, x, y, X: it[1], Y: it[2], m: false}; };
+      e.onpointerdown = v => { v.preventDefault(); v.stopPropagation(); if (!ok || pts.size || td || ed) return; flush(); pal(false); pop(-1); try { e.setPointerCapture(v.pointerId); } catch (_) {} const [x, y] = loc(v); td = {e, x, y, X: it[1], Y: it[2], m: false}; };
       e.onpointermove = v => { if (!td || td.e !== e) return; const [x, y] = loc(v), b = base(); if (Math.hypot(x - td.x, y - td.y) > 6) td.m = true; if (!td.m) return; e.classList.add("up");
         td.X = Math.max(0, Math.min(.96, it[1] + (x - td.x) / b.w)); td.Y = Math.max(0, Math.min(.94, it[2] + (y - td.y) / b.h)); e.style.left = td.X * 100 + "%"; e.style.top = td.Y * 100 + "%"; };
       e.onpointerup = e.onpointercancel = v => { if (!td || td.e !== e) return; const d = td; td = null; if (v.type === "pointerup" && !d.m) return edit(it, it[1], it[2]); if (d.m && v.type === "pointerup") put(it[0], d.X, d.Y, it[3]); else texts(); };
-      e.addEventListener("touchend", () => ed && ed.focus());
+      e.addEventListener("touchend", focus);
     }
+    if (ed && (id() === ed.u || temp(ed.u))) typed();
   }
   function place_(b) { TB.hidden = !!sx; TB.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;font-size:${b.h * .04}px`; }
   function put(i, x, y, t) {
     const u = id(), r = v => +v.toFixed(4); if (!ok || !u) { texts(); return tip(L("Pas relié au PC : texte non enregistré", "Not linked to the PC: note not saved")); }
     tx[u] = (tx[u] || []).filter(e => e[0] !== i); if (t) tx[u].push([i, r(x), r(y), t]); navs++; cmd("text", temp(u) ? "" : u, i, r(x), r(y), t); texts();
   }
-  function edit(it, x, y) {   // en haut de l'écran, au-dessus du clavier ; hors de la partie tournée : le clavier, lui, ne tourne pas
-    if (ed) return; const u = id(), w = document.createElement("div"); w.className = "ded";
-    w.innerHTML = `<div><textarea rows="2" maxlength="400" placeholder="${L("Ton indication…", "Your note…")}"></textarea><button data-a="ok">OK</button>${it ? `<button data-a="del" aria-label="${L("Supprimer", "Delete")}">${ico('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>')}</button>` : ""}</div>`;
-    box.append(w); ed = w.querySelector("textarea"); ed.value = it ? it[3] : ""; ed.focus();
-    const done = t => { if (!ed) return; if (t === null && !ok) return tip(L("Reconnexion au PC… réessaie dans un instant", "Reconnecting to the PC… try again in a moment")); const v = t === null ? ed.value.trim() : t; ed.blur(); ed = null; w.remove(); scrollTo(0, 0);
-      if (id() === u || temp(u)) { if (it ? v !== it[3] : v) put(it ? it[0] : Math.random().toString(36).slice(2, 9), x, y, v); } };
-    w.onclick = e => { const a = e.target.closest("[data-a]"); if (a ? a.dataset.a === "ok" : e.target === w) done(null); else if (a) done(""); };
+  // écrire : directement sur la planche, à sa place. Toucher ailleurs pour finir ; vider le texte le supprime.
+  // iPhone tourné : le clavier d'iOS, déjà à l'horizontale. Rotation verrouillée : celui d'iOS resterait debout, d'où le nôtre.
+  function edit(it, x, y) {
+    if (ed) return; const w = document.createElement("div"); w.className = "ded"; w.innerHTML = `<textarea maxlength="400" aria-label="${L("Texte", "Text")}"></textarea>`; const kb = document.createElement("div"); kb.className = "dkb";
+    const ta = w.querySelector("textarea"), v = it ? it[3] : ""; ed = {it, x, y, u: id(), w, kb, ta, v, c: v.length, sh: 0, pg: "abc", t: now()}; ta.value = v; root.append(w, kb);
+    ta.oninput = sync; w.onpointerdown = e => { e.preventDefault(); if (e.target === w && now() - ed.t > 350) done(); };
+    mode(); auto(); texts();
   }
-  ink.addEventListener("touchend", () => ed && ed.focus());   // iOS n'ouvre le clavier que depuis un vrai toucher
+  function sync() { if (!ed || turned) return; ed.v = ed.ta.value; ed.c = ed.ta.selectionStart; typed(); }
+  function focus() { if (ed && !turned) ed.ta.focus({preventScroll: true}); }
+  function mode() { if (!ed) return; const k = ed.kb; k.hidden = !turned; if (turned) { ed.ta.blur(); keys(); } else { ed.ta.value = ed.v; focus(); ed.ta.setSelectionRange(ed.c, ed.c); } }
+  function typed() {   // le texte en cours, avec son curseur
+    if (!ed) return; let e = ed.e; if (!e || e.parentNode !== TB) { e = ed.e = document.createElement("div"); e.className = "wr"; TB.append(e); e.onpointerdown = v => { v.preventDefault(); v.stopPropagation(); if (v.target.closest("button")) done(""); }; e.addEventListener("touchend", focus); }
+    const [a, b] = wrap(ed.v.slice(0, ed.c) + "\u2060" + ed.v.slice(ed.c)).split("\u2060"), k = document.createElement("i"); e.textContent = ""; e.append(a, k, b);
+    if (!ed.v) { const s = document.createElement("s"); s.textContent = L("Écris ici", "Type here"); e.append(s); }
+    if (ed.it) e.insertAdjacentHTML("beforeend", `<button aria-label="${L("Supprimer", "Delete")}">✕</button>`);
+    e.style.left = ed.x * 100 + "%"; e.style.top = ed.y * 100 + "%";
+    const vv = window.visualViewport, free = turned ? H - KH() - 52 : vv ? Math.min(H, vv.offsetTop + vv.height) : H, b0 = base(), bot = b0.y + rise + ed.y * b0.h + e.offsetHeight, n = free < H - 40 ? Math.max(0, bot + 12 - free) : 0;
+    if (Math.abs(n - rise) > 1) { rise = n; draw(); }
+  }
+  function done(t) {
+    if (!ed) return; if (t === undefined && !ok) return tip(L("Reconnexion au PC… réessaie dans un instant", "Reconnecting to the PC… try again in a moment"));
+    const {it, x, y, u, w, kb, ta} = ed, v = t === undefined ? ed.v.trim() : t; clearInterval(kr); clearTimeout(kh); if (kp && kp.alt) kp.alt.remove(); kp = null; ed = null; rise = 0; ta.blur(); w.remove(); kb.remove(); scrollTo(0, 0);
+    if ((id() === u || temp(u)) && (it ? v !== it[3] : v)) put(it ? it[0] : Math.random().toString(36).slice(2, 9), x, y, v); else texts();
+    draw();
+  }
+  ink.addEventListener("touchend", focus);   // iOS n'ouvre le clavier que depuis un vrai toucher
+  const vk = () => typed(), sel = () => ed && document.activeElement === ed.ta && sync();
+  if (window.visualViewport) visualViewport.addEventListener("resize", vk); document.addEventListener("selectionchange", sel);
+
+  // clavier couché : maintenir une lettre = ses accents, glisser sur la barre d'espace = déplacer le curseur
+  const KB = {abc: L(["azertyuiop⌫", "qsdfghjklm↵", "⇧wxcvbnéèà'"], ["qwertyuiop⌫", "asdfghjkl'↵", "⇧zxcvbnm-é!"]), num: ["1234567890⌫", "-/:;()€&@\"↵", "«»…+=*%#!°'"]};
+  const ALT = {a: "àâæ", c: "ç", e: "éèêë", i: "îï", n: "ñ", o: "ôœö", u: "ùûü", y: "ÿ", "?": "!", ".": "…:", ",": ";", "'": "\"«»", "-": "—"}, KH = () => Math.min(188, H * .48);
+  let cells = [], kp = null, kh = 0, kr = 0;
+  function keys() {
+    const k = ed.kb, h = KH() / 4, u = A.w / 11, big = ed.sh && ed.pg === "abc"; k.style.cssText = `left:${A.x}px;width:${A.w}px;height:${h * 4}px`; cells = [];
+    KB[ed.pg].forEach((r, y) => [...r].forEach((c, x) => cells.push({c, x: x * u, y: y * h, w: u, h})));
+    let x = 0; for (const [c, n] of [["pg", 1.5], [",", 1], [" ", 5], [".", 1], ["?", 1], ["ok", 1.5]]) { cells.push({c, x: x * u, y: 3 * h, w: n * u, h}); x += n; }
+    k.innerHTML = cells.map(q => `<span class="${q.c === "ok" ? "ok" : /^(⌫|↵|⇧|pg)$/.test(q.c) ? "sp" : ""}${q.c === "⇧" && ed.sh ? " on" : ""}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px"><b>${{ok: "OK", pg: ed.pg === "abc" ? "123" : "ABC", " ": "", "&": "&amp;", "⇧": ed.sh === 2 ? "⇪" : "⇧"}[q.c] ?? (big ? q.c.toUpperCase() : q.c)}</b></span>`).join("");
+    cells.forEach((q, i) => q.e = k.children[i]);
+  }
+  function ins(t) { if (ed.v.length + t.length > 400) return; ed.v = ed.v.slice(0, ed.c) + t + ed.v.slice(ed.c); ed.c += t.length; auto(); typed(); }
+  function del() { const a = ed.v.slice(0, ed.c), b = [...a].slice(0, -1).join(""); ed.v = b + ed.v.slice(ed.c); ed.c = b.length; auto(); typed(); }
+  function auto() { const a = ed.v.slice(0, ed.c), n = ed.sh === 2 ? 2 : !a || /[.!?…]\s+$|\n$/.test(a) ? 1 : 0; if (n !== ed.sh) { ed.sh = n; if (turned) keys(); } }
+  const up_ = c => ed.sh && ed.pg === "abc" ? c.toUpperCase() : c;
+  function strike() {   // la touche enfoncée fait son effet
+    if (!kp || !ed) return; const {q, alt, i, moved} = kp, c = q.c; clearTimeout(kh); clearInterval(kr); q.e.classList.remove("dn"); if (alt) alt.remove(); const s = alt ? kp.l[i] : c; kp = null;
+    if (moved || c === "⌫") return;
+    if (c === "ok") return done();
+    if (c === "pg") { ed.pg = ed.pg === "abc" ? "num" : "abc"; return keys(); }
+    if (c === "⇧") { ed.sh = ed.sh === 1 && now() - ed.st < 320 ? 2 : ed.sh ? 0 : 1; ed.st = now(); return keys(); }
+    if (c === " " && /[^\s.!?…,;:] $/.test(ed.v.slice(0, ed.c)) && now() - ed.sp < 320) { ed.v = ed.v.slice(0, ed.c - 1) + ed.v.slice(ed.c); ed.c--; ins(". "); return; }
+    if (c === " ") ed.sp = now();
+    ins(c === "↵" ? "\n" : up_(s));
+    if (ed.pg === "num" && (c === " " || c === "↵")) { ed.pg = "abc"; keys(); }
+  }
+  root.addEventListener("pointerdown", e => {
+    if (!ed || !turned || !e.target.closest(".dkb")) return; e.preventDefault(); e.stopPropagation(); strike(); if (!ed) return;
+    const [x, y] = loc(e), X = x - A.x, Y = y - (H - KH()), q = cells.find(q => X >= q.x && X < q.x + q.w && Y >= q.y && Y < q.y + q.h); if (!q) return;
+    kp = {q, id: e.pointerId, x, c: ed.c}; q.e.classList.add("dn"); try { root.setPointerCapture(e.pointerId); } catch (_) {}
+    if (q.c === "⌫") { del(); let n = 0; kh = setTimeout(() => kr = setInterval(() => { del(); if (++n > 14) { del(); del(); } }, 85), 380); }
+    else if (ALT[q.c] && ed.pg === "abc") kh = setTimeout(() => {   // accents : on glisse sur le bon, puis on lâche
+      const l = [...ALT[q.c]], a = document.createElement("div"), w = Math.max(44, q.w); a.className = "dalt"; a.innerHTML = l.map(c => `<b style="width:${w}px">${up_(c)}</b>`).join("");
+      const x0 = Math.max(A.x + 4, Math.min(A.x + A.w - w * l.length - 4, A.x + q.x)); a.style.cssText = `left:${x0}px;top:${H - KH() + q.y - 50}px`; root.append(a); Object.assign(kp, {alt: a, l, x0, w}); hover(x);
+    }, 330);
+  });
+  function hover(x) { kp.i = Math.max(0, Math.min(kp.l.length - 1, Math.floor((x - kp.x0) / kp.w))); [...kp.alt.children].forEach((b, i) => b.classList.toggle("on", i === kp.i)); }
+  root.addEventListener("pointermove", e => {
+    if (!kp || !ed || e.pointerId !== kp.id) return; const [x] = loc(e); if (kp.alt) return hover(x);
+    if (kp.q.c === " " && (kp.moved || Math.abs(x - kp.x) > 12)) { kp.moved = true; ed.c = Math.max(0, Math.min(ed.v.length, kp.c + Math.round((x - kp.x) / 9))); typed(); }
+  });
+  for (const t of ["pointerup", "pointercancel"]) root.addEventListener(t, e => { if (kp && e.pointerId === kp.id) { if (t === "pointercancel") kp.moved = true; strike(); } });
 
   // toucher maintenu sur une slide : elle se soulève et suit le doigt, les autres s'écartent ; près d'un bord, la pellicule défile
   let lift = null, late = null;
@@ -371,9 +437,9 @@ function openDraw() {
   const ro = new ResizeObserver(layout); ro.observe(box);
   document.addEventListener("visibilitychange", vis); addEventListener("orientationchange", layout);
   function close() {
-    closed = true; run++; hang(); clearInterval(beat); ro.disconnect(); document.removeEventListener("visibilitychange", vis); removeEventListener("orientationchange", layout);
+    closed = true; run++; hang(); clearInterval(beat); ro.disconnect(); document.removeEventListener("visibilitychange", vis); removeEventListener("orientationchange", layout); document.removeEventListener("selectionchange", sel); if (window.visualViewport) visualViewport.removeEventListener("resize", vk);
     try { lock && lock.release(); } catch (_) {} cancelAnimationFrame(af); cancelAnimationFrame(fr); clearTimeout(tt); box.remove(); DR.open = false;
   }
-  DR.state = () => ({ok, sent, inPic, trail: trail.length, Z, tool, at, n: film.length, film: film.map(f => f[0]), navs, lift: lift && [lift.i, lift.to], tx: tx[id()] || [], colors, ed: !!ed, fy, onion, sizes, sx, sharp, big: [...big.keys()], small: small.size});
+  DR.state = () => ({ok, sent, inPic, trail: trail.length, Z, tool, at, n: film.length, film: film.map(f => f[0]), navs, lift: lift && [lift.i, lift.to], tx: tx[id()] || [], colors, ed: ed && [ed.v, ed.c], rise, fy, onion, sizes, sx, sharp, big: [...big.keys()], small: small.size});
   layout(); awake(); connect();
 }
