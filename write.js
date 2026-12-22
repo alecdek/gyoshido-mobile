@@ -427,8 +427,9 @@ async function gh(path, opt = {}) {
   return fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, cache: "no-store",
     headers: {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", ...(opt.body ? {"Content-Type": "application/json"} : {})}});
 }
-async function putFile(id, text) {
-  const shas = JSON.parse(localStorage.gySha || "{}"), path = `/contents/inbox/${id}.txt`;
+async function putFile(id, text, dir = "inbox") {
+  const shas = JSON.parse(localStorage.gySha || "{}"), path = `/contents/${dir}/${id}.txt`;
+  if (dir !== "inbox") id = dir + "/" + id;
   const body = sha => JSON.stringify({message: "scène", branch: "inbox", content: btoa(text), ...(sha ? {sha} : {})});
   let r = await gh(path, {method: "PUT", body: body(shas[id])});
   if (r.status === 404 || r.status === 422) {   // branche absente, ou fichier déjà là : on regarde où on en est
