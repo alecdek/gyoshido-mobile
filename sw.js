@@ -1,16 +1,17 @@
 // Gyoshido sur iPhone : reçoit les notifications (envoyées par Gyoshido sur le PC, ou par la tâche GitHub quand le
 // PC est éteint), garde le dernier résumé et l'historique pour le tableau de bord, et l'app hors ligne.
-const V = "gy-14";
+const V = "gy-15";
 const SHELL = ["./", "index.html", "app.js", "write.js", "draw.js", "manifest.webmanifest", "vapid.txt", "icons/icon-180.png", "icons/icon-192.png"];
 
-self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== "gy-state").map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   // réseau d'abord (nouvelle version), cache si hors ligne
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r; })
+  // « no-cache » : GitHub laisse sinon l'iPhone garder l'ancienne version 10 min
+  e.respondWith(fetch(e.request.url, {cache: "no-cache"}).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request, {ignoreSearch: true})));
 });
 
