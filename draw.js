@@ -145,7 +145,7 @@ function openDraw() {
   function slides(l, w) {
     if (w < navs) return;
     if (lift) return void (late = [l, w]);   // une slide est au bout du doigt : on attend qu'elle soit posée
-    const old = id(), o = big.get(old); film = l.b; at = Math.max(0, film.findIndex(f => f[0] === l.c)); if (l.z) sizes = l.z; if (l.k) for (const k in l.k) colors[k] = "#" + l.k[k].toString(16).padStart(6, "0"); tx = l.x || {};
+    const old = id(), o = big.get(old); film = l.b; at = Math.max(0, film.findIndex(f => f[0] === l.c)); if (l.z) sizes = l.z; if (l.k) for (const k in l.k) colors[k] = "#" + (k === "note-pen" && l.m !== undefined && !l.mc ? 0x43a047 : l.k[k]).toString(16).padStart(6, "0"); mvOn = l.m !== 0; if (l.mr !== mvGen) { if (mvGen !== undefined) { for (const u of [...big.keys()]) if (u !== l.c) big.delete(u); small.clear(); asked.clear(); tint = null; } mvGen = l.mr; }   /* mc : couleur déjà réglée ; avant, vert */ tx = l.x || {};
     if (temp(old)) { if (o) keep(id(), o); if (small.has(old)) small.set(id(), small.get(old)); }
     else if (old !== id()) show();   // changée depuis le PC
     for (const m of [big, small]) for (const k of m.keys()) if (temp(k)) m.delete(k);
@@ -190,10 +190,14 @@ function openDraw() {
   // ---------------------------------------------------------------- trait affiché tout de suite, en attendant l'image du PC
   let trail = [];   // {x, y (0..1), p, t, m : début de trait, n : numéro d'envoi}
   function trim(n) { inPic = n; let k = -1; trail.forEach((p, i) => { if (p.n && p.n <= n) k = i; }); if (k >= 0) trail.splice(0, k === trail.length - 1 && !cur ? k + 1 : k); }
+  function hatch(g, b) {   // les mêmes hachures que sur le PC, au même endroit
+    const c = col("note-pen"); if (!strokes.t || strokes.t.c !== c) { const s = sheet(40, 40), q = s.getContext("2d"); q.clearRect(0, 0, 40, 40); q.fillStyle = c; for (const x of [-40, 0, 40]) { q.beginPath(); q.moveTo(x + 40, 0); q.lineTo(x + 64, 0); q.lineTo(x + 24, 40); q.lineTo(x, 40); q.fill(); } strokes.t = {c, s}; }
+    const p = g.createPattern(strokes.t.s, "repeat"); p.setTransform(new DOMMatrix([b.h * .02 / 40, 0, 0, b.h * .02 / 40, b.x, b.y])); return p;
+  }
   function strokes(g, b, k) {
-    g.lineCap = "round"; g.strokeStyle = col(tool) + ({eraser: "f2", pencil: "b0", pen: "d8", tone: "48"}[tool] || "cc");
-    for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], c = trail[i]; if (c.m) continue;
-      g.lineWidth = (tool === "eraser" ? 8 : .6 + c.p * 2.2) * k; g.beginPath(); g.moveTo(b.x + a.x * b.w, b.y + a.y * b.h); g.lineTo(b.x + c.x * b.w, b.y + c.y * b.h); g.stroke(); }
+    g.lineCap = "round"; g.strokeStyle = col(tool) + ({eraser: "f2", pencil: "b0", tone: "48"}[tool] || "cc"); const mv = tool === "note-pen"; if (mv) g.strokeStyle = hatch(g, b);
+    for (let i = 0; i < trail.length; i++) { const c = trail[i], n = trail[i + 1], a = c.m || !i ? c : trail[i - 1]; if (c.m && n && !n.m) continue;
+      g.lineWidth = mv ? Math.max(2, px() * b.h / 900 * (.35 + .65 * c.p)) : (tool === "eraser" ? 8 : .6 + c.p * 2.2) * k; g.beginPath(); g.moveTo(b.x + a.x * b.w, b.y + a.y * b.h); g.lineTo(b.x + c.x * b.w + (a === c ? .01 : 0), b.y + c.y * b.h); g.stroke(); }
   }
   function drawInk() { gk.setTransform(D, 0, 0, D, 0, 0); gk.clearRect(0, 0, W, H); strokes(gk, base(), Math.sqrt(Z)); }
 
@@ -210,8 +214,12 @@ function openDraw() {
     const ev = [type, lim(x), lim(y), +Math.min(1, p).toFixed(3)], o = {x, y, p, m: type === 0, n: 0}; trail.push(o); c.last = ev;
     if (c.live) { push(ev); o.n = ++sent; } else c.buf.push([ev, o]);
   }
-  function begin(c) { if (c.live || c.off) return; if (c === cur) flush(); c.live = true; c.buf.forEach(([ev, o]) => { push(ev); o.n = ++sent; }); c.buf = []; }
-  function end(c) { clearTimeout(c.tm); begin(c); if (c.live) { push([2, c.last[1], c.last[2], 0]); sent++; } }
+  function full(c) { c.p = 1; c.buf.forEach(([ev, o]) => { ev[3] = o.p = 1; }); }   // un point seul (un œil…) : pression maximale
+  function solid(c) {   // repasse sur place, pour un point bien plein (l'ombre reste légère)
+    const [, x, y] = c.last; for (let i = 0; i < (tool === "tone" ? 2 : 24); i++) push([1, lim(x + (i % 2 ? 0 : .001)), y, 1]), sent++;
+  }
+  function begin(c) { if (c.live || c.off) return; if (!c.far && !c.pen) full(c); if (c === cur) flush(); c.live = true; c.buf.forEach(([ev, o]) => { push(ev); o.n = ++sent; }); c.buf = []; }
+  function end(c) { clearTimeout(c.tm); begin(c); if (c.live) { if (!c.far && !c.pen) solid(c); push([2, c.last[1], c.last[2], 0]); sent++; } }
   // trois petits coups au même endroit : un texte. Un coup seul reste un point, envoyé une fois sûr qu'un autre ne suit pas
   let taps = [], tpt = 0;
   function flush() { clearTimeout(tpt); const l = taps; taps = []; l.forEach(t => end(t.c)); }
@@ -224,11 +232,12 @@ function openDraw() {
   }
   function mid() { const a = [...pts.values()].slice(0, 2); return a.length < 2 ? {} : {mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)}; }
   ink.addEventListener("pointerdown", e => {
-    e.preventDefault(); if (!ok || td) return; pal(false); pop(-1); if (sx && !pts.size) { cancelAnimationFrame(af); sx = 0; draw(); }
+    e.preventDefault(); if (!P.hidden || !pp.hidden) { pal(false); pop(-1); return; }   // un panneau ouvert : ce toucher ne fait que le fermer
+    if (!ok || td) return; if (sx && !pts.size) { cancelAnimationFrame(af); sx = 0; draw(); }
     if ([...pts.values()].some(p => p.pen) && e.pointerType !== "pen") return;   // paume pendant un trait au stylet
     try { ink.setPointerCapture(e.pointerId); } catch (_) {}
     const [x, y] = loc(e); pts.set(e.pointerId, {x, y, x0: x, y0: y, pen: e.pointerType === "pen"});
-    if (pts.size === 1) { const c = cur = {id: e.pointerId, buf: [], live: false, p: .8, ts: e.timeStamp, cx: e.clientX, cy: e.clientY, X: e.clientX, Y: e.clientY, t0: now()}; clearTimeout(tpt);
+    if (pts.size === 1) { const c = cur = {id: e.pointerId, pen: e.pointerType === "pen", buf: [], live: false, p: .8, ts: e.timeStamp, cx: e.clientX, cy: e.clientY, X: e.clientX, Y: e.clientY, t0: now()}; clearTimeout(tpt);
       add(c, e, 0); if (e.pointerType === "pen") begin(c); else c.tm = setTimeout(() => { if (c.far) begin(c); else c.tm = setTimeout(() => begin(c), 200); }, HOLD); return drawInk(); }
     if (cur) { const c = cur; cur = null; if (c.live) end(c); else { c.off = true; clearTimeout(c.tm); trail = trail.filter(p => p.n); } }
     ges = {n: Math.max(ges ? ges.n : 0, pts.size), t: ges ? ges.t : now(), moved: ges ? ges.moved : 0, mode: ges ? ges.mode : "", ...mid()}; if (!ges.mode) { ges.x0 = ges.mx; ges.d0 = ges.d; } drawInk();
@@ -247,7 +256,7 @@ function openDraw() {
   });
   const up = e => {
     if (!pts.delete(e.pointerId)) return; e.preventDefault();
-    if (cur && cur.id === e.pointerId) { const c = cur; cur = null; if (e.type === "pointercancel" && !c.live) { c.off = true; clearTimeout(c.tm); trail = trail.filter(p => p.n); } else if (!c.live && !c.far) { clearTimeout(c.tm); tapped(c, e); } else end(c); return; }
+    if (cur && cur.id === e.pointerId) { const c = cur; cur = null; if (e.type === "pointercancel" && !c.live) { c.off = true; clearTimeout(c.tm); trail = trail.filter(p => p.n); } else if (!c.live && !c.far) { clearTimeout(c.tm); if (!c.pen) full(c); drawInk(); tapped(c, e); } else end(c); return; }
     if (ges && ges.mode === "swipe" && pts.size < 2) {   // assez loin, ou d'un geste vif : slide suivante (neuve après la dernière) ou précédente
       ges.mode = "done"; const w = base().w, far = Math.abs(sx) > w * PASS || (Math.abs(sx) > 40 && now() - ges.t < 320), k = sx < 0 ? (film[at + 1] ? "next" : "new") : "prev";
       if (far && e.type === "pointerup" && (k !== "prev" || at)) go(k); else slide();
@@ -263,31 +272,35 @@ function openDraw() {
 
   // ---------------------------------------------------------------- colonne : fermer, pelure d'oignon, pellicule, nouvelle slide, outil, annuler
   const col = k => k !== "eraser" && colors[k] || SHOW[k][0];
-  let colors = {}, tool = localStorage.gyTool || "light-pencil", onion = localStorage.gyOnion === "1", sizes = {};
-  const ico = s => `<svg viewBox="0 0 24 24">${s}</svg>`, SHOW = {"light-pencil": ["#90cbf9", 5, 1], pencil: ["#3a3a3a", 3, .9], pen: ["#000", 2.4, 1], brush: ["#90cbf9", 10, .8], tone: ["#162a3f", 16, .3], eraser: ["#fff", 11, 1]};
-  const T = [["light-pencil", L("Crayon clair", "Light pencil")], ["pencil", L("Crayon", "Pencil")], ["pen", L("Plume", "Pen")], ["brush", L("Pinceau", "Brush")], ["tone", L("Ombre", "Tone")], ["eraser", L("Gomme", "Eraser")]];
+  let mvOn = true, mvGen, colors = {}, tool = localStorage.gyTool || "light-pencil", onion = localStorage.gyOnion === "1", sizes = {};
+  const ico = s => `<svg viewBox="0 0 24 24">${s}</svg>`, SHOW = {"light-pencil": ["#90cbf9", 5, 1], pencil: ["#3a3a3a", 3, .9], "note-pen": ["#43a047", 9, 1], brush: ["#90cbf9", 10, .8], tone: ["#162a3f", 16, .3], eraser: ["#fff", 11, 1]};
+  const T = [["light-pencil", L("Crayon clair", "Light pencil")], ["pencil", L("Crayon", "Pencil")], ["note-pen", L("Mouvement", "Movement")], ["brush", L("Pinceau", "Brush")], ["tone", L("Ombre", "Tone")], ["eraser", L("Gomme", "Eraser")]];
   if (!SHOW[tool]) tool = "light-pencil";
-  const wave = (k, h = 34) => { const [, w, o] = SHOW[k], c = col(k); return `<svg class="wv" viewBox="0 0 90 ${h}">${k === "eraser" ? `<path d="M6 ${h / 2}h78" stroke="#9aa0a6" stroke-width="${h * .6}"/>` : ""}<path d="M10 ${h * .62}C26 ${h * .1} 38 ${h * .1} 48 ${h * .5}S70 ${h * .9} 80 ${h * .36}" stroke="${c}" stroke-width="${w}" opacity="${o}"/></svg>`; };
+  const wave = (k, h = 34) => { const [, w, o] = SHOW[k], c = col(k), n = wave.n = (wave.n || 0) + 1;   // un motif par icône : celui d'un panneau fermé ne s'affiche pas ailleurs
+    return `<svg class="wv" viewBox="0 0 90 ${h}">${k === "eraser" ? `<path d="M6 ${h / 2}h78" stroke="#9aa0a6" stroke-width="${h * .6}"/>` : ""}<path d="M10 ${h * .62}C26 ${h * .1} 38 ${h * .1} 48 ${h * .5}S70 ${h * .9} 80 ${h * .36}" stroke="${k === "note-pen" ? `url(#gyh${n})` : c}" stroke-width="${k === "note-pen" && h > 34 ? 14 : w}" opacity="${o}"/>${k === "note-pen" ? `<defs><pattern id="gyh${n}" width="${h > 34 ? 12 : 5}" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${h > 34 ? 8 : 3}" height="5" fill="${c}"/></pattern></defs>` : ""}</svg>`; };
   bar.innerHTML = `<div class="drow"><button data-k="x" aria-label="${L("Fermer", "Close")}">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button><button data-k="onion" aria-label="${L("Pelure d'oignon : voir la slide d'avant", "Onion skin: see the previous slide")}">${ico('<rect x="3" y="4" width="13" height="10" rx="2" stroke-dasharray="2.4 2.4"/><rect x="8" y="10" width="13" height="10" rx="2"/>')}</button></div>
-    <div class="dfilm"><div></div></div><button class="dnew" data-k="new" aria-label="${L("Nouvelle slide", "New slide")}">${ico('<path d="M12 5v14M5 12h14"/>')}</button>
-    <div class="drow"><button class="dtool" data-k="tool" aria-label="${L("Outil", "Tool")}"></button><button data-k="undo" aria-label="${L("Annuler", "Undo")}">${ico('<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>')}</button></div>`;
+    <div class="dfilm"><div></div></div>
+    <div class="drow"><button class="dtool" data-k="tool" aria-label="${L("Outil", "Tool")}"></button><button class="dnew" data-k="new" aria-label="${L("Nouvelle slide", "New slide")}">${ico('<path d="M12 5v14M5 12h14"/>')}</button></div>
+    <button class="dundo" data-k="undo" aria-label="${L("Annuler", "Undo")}">${ico('<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>')}</button>`;
   const filmBox = q(".dfilm"), strip_ = filmBox.firstElementChild, P = q(".dpal"), pp = q(".dpop"), key = k => bar.querySelector(`[data-k=${k}]`);
   const COL = ["#000000", "#5f6368", "#9aa0a6", "#d0d3d8", "#8d5a3b", "#e8b98a", "#e53935", "#ff7a00", "#ffc400", "#43a047", "#00a99d", "#162a3f", "#90cbf9", "#1e88e5", "#3949ab", "#7e57c2", "#d81b60", "#f48fb1"];
   P.innerHTML = `<div class="dtl">${T.map(([k, n]) => `<button data-t="${k}" aria-label="${n}">${wave(k)}<small>${n}</small></button>`).join("")}</div>
     <div class="dcl" hidden>${COL.map(c => `<button data-c="${c}" style="background:${c}" aria-label="${L("Couleur", "Colour")} ${c}"></button>`).join("")}</div>
     <div class="dsz"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><path d="M4 15L196 3v24z" fill="#48484a" stroke="none"/></svg><i></i></div>
-    <div class="dhl">${L("Maintenir un outil : sa couleur. Maintenir une slide : la déplacer. Trois petits coups : écrire un texte. Deux doigts : glisser change de slide, pincer zoome, toucher annule ; trois doigts : rétablir.", "Hold a tool: its colour. Hold a slide: move it. Tap three times: write a note. Two fingers: swipe changes slide, pinch zooms, tap undoes; three fingers: redo.")}</div>`;
+    <button class="dmv" role="switch"><span>${L("Afficher et exporter les mouvements", "Show and export movements")}</span><i></i></button>`;
   const sz = P.querySelector(".dsz"), knob = sz.querySelector("i"), MAX = 120, px = () => sizes[tool] || 20;
   function paint() {
     key("tool").innerHTML = wave(tool, 40); key("onion").classList.toggle("on", onion);
     P.querySelectorAll("[data-t]").forEach(b => { b.classList.toggle("on", b.dataset.t === tool); b.querySelector("svg").outerHTML = wave(b.dataset.t); });
     P.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("on", b.dataset.c === col(tool)));
+    const mw = P.querySelector(".dmv"); mw.classList.toggle("on", mvOn); mw.setAttribute("aria-checked", mvOn);
     knob.style.left = Math.log(px()) / Math.log(MAX) * 100 + "%";
   }
   function pal(v, c) { P.hidden = !v; P.querySelector(".dcl").hidden = !c; P.querySelector(".dtl").hidden = !!c; key("tool").classList.toggle("on", v); }
   function pop(i) { pp.hidden = i < 0; if (i >= 0) pp.style.top = Math.max(8, Math.min(H - 60, filmBox.offsetTop + i * step_() - fy)) + "px"; }
   pp.innerHTML = ico('<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M20 9v9a2 2 0 0 1-2 2H9"/>') + L("Dupliquer", "Duplicate"); pp.onclick = () => go("dup");
-  function pick(k) { tool = localStorage.gyTool = k; cmd("tool", tool); paint(); }
+  P.querySelector(".dmv").onclick = () => { mvOn = !mvOn; cmd("mv", mvOn ? 1 : 0); paint(); tip(mvOn ? L("Mouvements visibles, et dans les exports", "Movements shown, and in exports") : L("Mouvements masqués, gardés dans le storyboard", "Movements hidden, kept in the storyboard")); };
+  function pick(k) { if (k === "note-pen") mvOn = true; tool = localStorage.gyTool = k; cmd("tool", tool); paint(); }
   function dye(c) { colors[tool] = c; cmd("tool", tool); cmd("color", tool, parseInt(c.slice(1), 16)); paint(); setTimeout(() => pal(false), 160); }
   function hold(b, tap, long) {   // maintenu : les couleurs ; on peut lâcher directement sur l'une d'elles
     let t = 0, on = false, x = 0, y = 0;
@@ -440,6 +453,6 @@ function openDraw() {
     closed = true; run++; hang(); clearInterval(beat); ro.disconnect(); document.removeEventListener("visibilitychange", vis); removeEventListener("orientationchange", layout); document.removeEventListener("selectionchange", sel); if (window.visualViewport) visualViewport.removeEventListener("resize", vk);
     try { lock && lock.release(); } catch (_) {} cancelAnimationFrame(af); cancelAnimationFrame(fr); clearTimeout(tt); box.remove(); DR.open = false;
   }
-  DR.state = () => ({ok, sent, inPic, trail: trail.length, Z, tool, at, n: film.length, film: film.map(f => f[0]), navs, lift: lift && [lift.i, lift.to], tx: tx[id()] || [], colors, ed: ed && [ed.v, ed.c], rise, fy, onion, sizes, sx, sharp, big: [...big.keys()], small: small.size});
+  DR.state = () => ({ok, mvOn, sent, inPic, trail: trail.length, Z, tool, at, n: film.length, film: film.map(f => f[0]), navs, lift: lift && [lift.i, lift.to], tx: tx[id()] || [], colors, ed: ed && [ed.v, ed.c], rise, fy, onion, sizes, sx, sharp, big: [...big.keys()], small: small.size});
   layout(); awake(); connect();
 }
