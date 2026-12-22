@@ -277,6 +277,16 @@ body.writing #app{padding-top:0}
 .dtip{position:absolute;left:0;right:var(--s);bottom:18px;margin:auto;width:max-content;max-width:70%;background:rgba(0,0,0,.72);color:#fff;border-radius:99px;font:600 13px system-ui;padding:8px 14px;pointer-events:none}.dr.flip .dtip{left:var(--s);right:0}.dpal[hidden],.dpop[hidden],.dtip[hidden]{display:none}
 .dzoom{position:absolute;top:12px;border:0;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font:600 13px system-ui;padding:7px 12px}.dzoom[hidden],.dmsg[hidden]{display:none}
 .dmsg{position:absolute;inset:0 var(--s) 0 60px;display:grid;place-items:center;text-align:center;font:600 17px/1.4 -apple-system,system-ui;background:rgba(0,0,0,.72)}.dr.flip .dmsg{inset:0 60px 0 var(--s)}
+.mvv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.mvv path{fill:none;stroke:#ff6a00;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:mvd .45s ease-out}@keyframes mvd{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.mvt{position:absolute;top:14px;text-align:center;pointer-events:none;color:#1c1c1e;font:700 20px/1.25 system-ui}.mvt small{display:block;color:#6e6e73;font:500 14px/1.35 system-ui;margin-top:2px}.mvt i{font-style:normal;color:#ff6a00}
+.mvb{position:absolute;bottom:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:7px;pointer-events:none;padding:0 8px;box-sizing:border-box}.mvb>*{pointer-events:auto}.mvb button{border:0;border-radius:11px;background:#e9e9ee;color:#1c1c1e;font:600 14px system-ui;height:38px;padding:0 13px}.mvb button.pri{background:#0a84ff;color:#fff}.mvb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.mvs{display:flex;background:#e9e9ee;border-radius:11px;padding:2px}.mvs button{height:34px;padding:0 11px}.mvs button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.vi path,.mvl path{fill:none;stroke:#ff6a00;stroke-linecap:round;stroke-linejoin:round}
+.mvg{position:absolute;top:0;bottom:0;background:#fff;overflow-y:auto;box-sizing:border-box;padding:12px;touch-action:pan-x pan-y}.mvg[hidden]{display:none}.mvg h3{margin:0 0 10px;text-align:center;color:#1c1c1e;font:700 19px system-ui}.mvg>div{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.mvg button{border:0;border-radius:13px;background:#f2f2f7;color:#1c1c1e;min-height:84px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0}.mvg small{font:600 12px/1.2 system-ui}.mvg button.ok{box-shadow:inset 0 0 0 2px #34c759}.mvg button>svg:not(.vi){width:26px;height:26px;fill:none;stroke:#0a84ff;stroke-width:2.2;stroke-linecap:round}
+.mvl{flex:1;min-height:0;width:100%;overflow-y:auto;touch-action:pan-x pan-y;display:flex;flex-direction:column;gap:7px}.mvl button{flex:none;width:100%;padding:5px 3px 6px;touch-action:auto}.mvl button.on{background:#2c2c2e;box-shadow:inset 0 0 0 2px #0a84ff}.dbar .mvl svg{width:96px;height:34px}.mvl path{stroke:#ff8a33;stroke-width:3}.mvl small{font:600 11px/1.15 system-ui}
+.mvr{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff}.dbar .mvr svg{width:108px;height:108px;stroke-width:5}.mvr svg>path{stroke:#3a3a3c;transition:stroke .3s}.mvr svg>path.on{stroke:#ff6a00}.mvr g path{stroke:#ff6a00;stroke-width:2;opacity:.5}.mvr b{font:700 16px system-ui}.dbar .mvo{width:100%;min-height:42px;font:600 12px/1.2 system-ui;padding:4px}.mvo:disabled{opacity:.35}
+.no{animation:mvn .4s}@keyframes mvn{20%,60%{margin-left:-9px}40%,80%{margin-left:9px}}
+.top .pill{white-space:nowrap}.drawb.mv{margin-left:0;padding:7px 9px;background:rgba(255,106,0,.18);color:#ff8a33}
 .dmsg small{display:block;color:#a1a1a6;font-weight:500;font-size:14px;margin-top:8px}.dmsg button{display:block;margin:16px auto 0;border:0;border-radius:12px;background:#0a84ff;color:#fff;font:inherit;font-size:15px;padding:10px 20px}
 #wtoast{position:fixed;left:50%;top:calc(var(--top) + 60px);transform:translate(-50%,-20px);z-index:40;background:#2c2c30;color:#fff;font:600 14px -apple-system,system-ui;
   padding:10px 16px;border-radius:14px;max-width:86vw;text-align:center;opacity:0;pointer-events:none;transition:.25s}
@@ -302,5 +312,6 @@ body.writing #app{padding-top:0}
 <script src="app.js"></script>
 <script src="write.js"></script>
 <script src="draw.js"></script>
+<script src="moves.js"></script>
 </body>
 </html>
