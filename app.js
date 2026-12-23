@@ -359,12 +359,12 @@ function bourseTab() {
   const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
   const toBetter = better ? Math.max(0, B.owed - better[1] + .01) : 0;
   const P = B.bets, rv = tk => R.find(r => r.tk === tk) || {n: tk, col: "#a1a1a6"};
-  const bet = b => { const mine = b.by === "me", r = rv(mine ? b.rv : b.by), fn = esc(first(r.n));
+  const bet = b => { const mine = b.by === "me", solo = mine && !b.rv, r = solo ? {n: "", col: GYO_COL} : rv(mine ? b.rv : b.by), fn = esc(first(r.n));
     const tag = b.wait ? L("En attente", "Waiting") : {open: L("En cours", "Live"), pending: L("Défi !", "Challenge!"), won: L("Gagné", "Won"), lost: L("Perdu", "Lost"), declined: L("Refusé", "Declined"), void: L("Annulé", "Void")}[b.st];
     const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> of debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> of debt`)
       : b.st === "pending" ? L("Réponds sur le PC.", "Answer on the PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
       : L(`Gagné : <b>−${fp(b.stake * (b.odds || 1))} p</b> de dette · perdu : <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>−${fp(b.stake * (b.odds || 1))} p</b> of debt · lose: <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
-    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
+    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
       <span class="what">${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}</span><span class="st">${st}</span></div>`; };
   return `${tape()}<div class="card">
     <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
