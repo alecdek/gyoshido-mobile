@@ -333,11 +333,17 @@ function bxPlan(B, level) {
 function bxHint(B, r) {
   const name = esc((r.n || "").split(" ")[0]), N = `<b style="color:${r.col}">${name}</b>`, P = pc(r.px), d = bxPlan(B, r.eod), ahead = r.px > B.px;
   if (!d || d.length > 1) { const q = d && pp(d.reduce((a, b) => a + b, 0));
-    return `<div class="bx-far" onclick="this.classList.toggle('on')">${L(`${N} (${P}) est hors de portée aujourd'hui.`, `${N} (${P}) is out of reach today.`)}${q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to get ahead of ${name}.`)}</small>` : ""}</div>`; }
+    return {who: `${N} (${P})`, more: q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to get ahead of ${name}.`)}</small>` : ""}; }
   const n = d[0], q = `<b>${pp(n)}</b>`;
-  if (n <= .05) return `<div>${ahead ? L(`À ce rythme tu repasses devant ${N} (${P}) ce soir.`, `At this pace you'll get back ahead of ${N} (${P}) tonight.`) : L(`${N} (${P}) ne te rattrapera pas ce soir.`, `${N} (${P}) won't catch up with you tonight.`)}</div>`;
+  if (n <= .05) return ahead ? `<div>${L(`À ce rythme tu repasses devant ${N} (${P}) ce soir.`, `At this pace you'll get back ahead of ${N} (${P}) tonight.`)}</div>` : {safe: `${N} (${P})`};
   return `<div>${ahead ? L(`${N} est à ${P} : écris ${q} pour ${r.hm ? "passer devant" : r.f ? "la passer" : "le passer"} ce soir.`, `${N} is at ${P}: write ${q} to ${r.hm ? "get ahead" : r.f ? "pass her" : "pass him"} tonight.`)
     : L(`Tu es devant ${N} (${P}) : encore ${q} pour ${r.hm ? "rester devant" : r.f ? "la garder derrière" : "le garder derrière"} ce soir.`, `You're ahead of ${N} (${P}): another ${q} to ${r.hm ? "stay ahead" : r.f ? "keep her behind" : "keep him behind"} tonight.`)}</div>`;
+}
+// une ligne par rival, sauf ceux derrière pour de bon et ceux hors de portée : une ligne pour tous (toucher la seconde : les pages qu'il faudrait)
+function bxHints(B) {
+  const all = (B.riv || []).map(r => bxHint(B, r)), far = all.filter(x => x.who), safe = all.filter(x => x.safe).map(x => x.safe);
+  const names = a => a.length > 1 ? a.slice(0, -1).join(", ") + L(" et ", " and ") + a[a.length - 1] : a[0];
+  return all.filter(x => typeof x === "string").join("") + (safe.length ? `<div>${names(safe)} ${L(`ne te ${safe.length > 1 ? "rattraperont" : "rattrapera"} pas ce soir.`, "won't catch up with you tonight.")}</div>` : "") + (far.length ? `<div class="bx-far" onclick="this.classList.toggle('on')">${names(far.map(x => x.who))} ${far.length > 1 ? L("sont hors de portée aujourd'hui… en principe.", "are out of reach today… in theory.") : L("est hors de portée aujourd'hui… en principe.", "is out of reach today… in theory.")}${far.map(x => x.more).join("")}</div>` : "");
 }
 function bxSet(k, v) { if (k === "r") bxRange = v; else bxView = localStorage.gyBxView = v; board(); }
 
@@ -363,7 +369,7 @@ function bourseTab() {
       <span class="seg">${[[7, L("1S", "1W")], [30, "1M"], [0, L("Tout", "All")]].map(([v, t]) => `<button class="${v === bxRange ? "on" : ""}" onclick="bxSet('r',${v})">${t}</button>`).join("")}</span></div>` : ""}
     <div class="bx-quote"><span class="bx-price">${pc(B.px)}</span><span class="bx-chg ${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)} ${L("aujourd'hui", "today")}</span></div>
     <div class="bx-live"><i></i>${L(`En séance · clôture à ${s.dh ?? 4} h`, `Trading · closes at ${s.dh ?? 4}`)}</div>
-    ${B.k ? `<div class="bx-hint">${R.map(r => bxHint(B, r)).join("")}</div>` : ""}
+    ${B.k ? `<div class="bx-hint">${bxHints(B)}</div>` : ""}
     <div class="bx-chart" id="bx-chart"></div>
     <div class="lbl">${L("Classement en direct", "Live leaderboard")}</div>
     ${board.map((x, i) => `<div class="bx-row${x.me ? " me" : ""}" style="--cc:${x.col}"><span class="pos">${i + 1}</span><i></i>
