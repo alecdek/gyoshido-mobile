@@ -259,6 +259,10 @@ function bxDays(B, x) {
     return {o, c, pg: x.pg ? x.pg[i] : ret <= -0.0599 ? 0 : Math.max(0, ((B.tg || [])[i] || 1) * (1 + ret / .05))}; });
 }
 function bxSeries(B) {
+  if (B.cs.length === 1) {   // tout premier jour : on part de l'ouverture, sinon il n'y a aucune courbe à voir
+    const two = x => ({...x, cs: [x.o0 ?? x.cs[0], x.cs[0]], j: null, pg: x.pg && [0, x.pg[0]], tg: x.tg && [x.tg[0], x.tg[0]]});
+    B = {...two(B), day0: addDays(B.day0, -1), riv: (B.riv || []).map(two)};
+  }
   const PG = bxView === "pages" && B.pg, all = [...(B.riv || []), {tk: B.tk, col: GYO_COL, cs: B.cs, o0: B.o0, pg: B.pg, me: 1}];
   const len = Math.min(...all.map(x => x.cs.length)), n = bxRange ? Math.min(bxRange, len) : len, d0 = B.cs.length - n;
   const days = Array.from({length: n}, (_, i) => addDays(B.day0, d0 + i));
