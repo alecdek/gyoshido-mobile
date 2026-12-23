@@ -83,7 +83,7 @@ function pairScreen(msg) {
     <h3>${L("Relie ton PC", "Link your PC")}</h3>
     <p>${L("Une seule fois, iPhone et PC sur le même Wi-Fi.", "Just once, with the iPhone and PC on the same Wi-Fi.")}</p></div>
   <div class="card">
-    <div class="step"><span class="n">1</span><div>${L("Sur le PC : <b>Gyoshido → Réglages → Notifications → Relier un iPhone</b>", "On the PC: <b>Gyoshido → Settings → Notifications → Link an iPhone</b>")}</div></div>
+    <div class="step"><span class="n">1</span><div>${L("Sur le PC : <b>Gyoshido → Réglages → iPhone → Relier un iPhone</b>", "On the PC: <b>Gyoshido → Settings → iPhone → Link an iPhone</b>")}</div></div>
     <div class="step"><span class="n">2</span><div>${L("Tape le code affiché :", "Type the code shown:")}</div></div>
     <input class="code" id="code" maxlength="11" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
     <button class="btn" id="go">${L("Autoriser les notifications et relier", "Allow notifications and link")}</button>

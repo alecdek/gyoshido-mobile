@@ -56,8 +56,8 @@ function writeTab() {
       : `<div style="color:var(--dim)">${L("La liste de tes projets arrivera avec la prochaine notification de Gyoshido.", "Your projects will arrive with Gyoshido's next notification.")}</div>`}
   </div>`;
   const gh = ST.gh, wait = D.filter(d => !upped(d)).length;
-  const send = !gh ? `<div class="card send"><div class="hint">${L("Pour envoyer tes scènes à Gyoshido sur le PC, ajoute la clé GitHub dans Gyoshido sur le PC (Réglages → Notifications → iPhone). Elle arrivera ici par notification.",
-      "To send your scenes to Gyoshido on the PC, add the GitHub key in Gyoshido on the PC (Settings → Notifications → iPhone). It will arrive here by notification.")}</div></div>`
+  const send = !gh ? `<div class="card send"><div class="hint">${L("Pour envoyer tes scènes à Gyoshido sur le PC, ajoute la clé GitHub dans Gyoshido sur le PC (Réglages → iPhone). Elle arrivera ici par notification.",
+      "To send your scenes to Gyoshido on the PC, add the GitHub key in Gyoshido on the PC (Settings → iPhone). It will arrive here by notification.")}</div></div>`
     : WR.err && wait ? `<div class="card send"><div class="hint" style="color:var(--orange)">${L("Envoi bloqué", "Upload blocked")} : ${esc(WR.err)}</div>
       <button class="btn" style="margin-top:10px" onclick="WR.err=null;board();syncUp()">${L("Réessayer", "Retry")}</button></div>`
     : D.length ? `<div class="card send"><div class="hint">${wait ? (navigator.onLine ? L("Envoi en cours…", "Sending…") : L(`${wait} scène${wait > 1 ? "s" : ""} partira${wait > 1 ? "ont" : ""} dès que le réseau revient.`, `${wait} scene${wait > 1 ? "s" : ""} will go as soon as you're online.`))
@@ -130,7 +130,7 @@ function docMenu() {
   const d = docs()[WR.open]; if (!d) return;
   if (isScript(d)) return sheet(`<h3>${esc(projName(d.pid))}</h3>
     <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;line-height:1.4">${L("De retour sur Final Draft, Gyoshido te demandera quelle version garder : celle-ci ou celle du PC.", "Back in Final Draft, Gyoshido will ask which version to keep: this one or the PC's.")}</div>
-    <button class="opt danger" onclick="resetScript(${d.pid})">${L("Repartir de la version PC (efface les modifs iPhone)", "Start over from the PC version (drops iPhone edits)")}</button>`);
+    <button class="opt danger" onclick="resetScript(${d.pid})">${L("Repartir de la version PC (efface les modifications de l'iPhone)", "Start over from the PC version (drops iPhone edits)")}</button>`);
   const P = projs();
   sheet(`<h3>${esc(titleOf(d))}</h3>
     ${P.length > 1 ? `<div class="lbl">${L("Projet", "Project")}</div>${P.map(p => `<button class="opt${p[0] === d.pid ? " on" : ""}" onclick="moveDoc(${p[0]})">${esc(p[1])}</button>`).join("")}` : ""}

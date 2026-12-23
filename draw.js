@@ -45,7 +45,7 @@ function openDraw() {
     pc = dc = null; ok = false; cur = null; pts.clear(); ges = null; }
   async function connect() {
     const me = ++run; hang(); trail = []; sent = inPic = navs = 0; hdr = null; asked.clear();
-    if (!ST.gh || !ST.snap || !ST.snap.ln) return msg(L("Dessin pas encore disponible", "Drawing isn't available yet"), L("Dans Gyoshido sur le PC : Réglages → iPhone, relie ce téléphone et ajoute la clé d'écriture.", "In Gyoshido on the PC: Settings → iPhone, link this phone and add the writing key."));
+    if (!ST.gh || !ST.snap || !ST.snap.ln) return msg(L("Dessin pas encore disponible", "Drawing isn't available yet"), L("Dans Gyoshido sur le PC : Réglages → iPhone, relie cet iPhone et ajoute la clé d'écriture.", "In Gyoshido on the PC: Settings → iPhone, link this iPhone and add the writing key."));
     if (!window.RTCPeerConnection) return msg(L("Mets l'iPhone à jour pour dessiner ici.", "Update your iPhone to draw here."));
     msg(L("Connexion à Storyboarder…", "Connecting to Storyboarder…"), L("Quelques secondes. Un storyboard doit être ouvert sur le PC.", "A few seconds. A storyboard must be open on the PC."));
     let r; try { r = await dial(me); } catch (e) { r = String(e.message || e); }
@@ -71,7 +71,7 @@ function openDraw() {
     else if (m.i !== undefined) { trim(m.i); drawInk(); }
     else if (m.s === "ok") { ok = true; msg(""); cmd("tool", tool); hint(); }
     else if (m.s === "empty") { ok = false; msg(L("Ouvre un storyboard sur le PC", "Open a storyboard on the PC"), L("Le dessin démarre tout seul.", "Drawing starts by itself.")); }
-    else if (m.s === "taken" || m.s === "off") { run++; hang(); msg(m.s === "taken" ? L("Un autre téléphone a pris la main", "Another phone took over") : L("Liaison fermée par le PC", "The PC closed the link"), "", true); }
+    else if (m.s === "taken" || m.s === "off") { run++; hang(); msg(m.s === "taken" ? L("Un autre iPhone a pris la main", "Another iPhone took over") : L("Liaison fermée par le PC", "The PC closed the link"), "", true); }
   }
   const say = o => { if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); };
   let out = [], sent = 0, inPic = 0;
