@@ -250,31 +250,46 @@ function todayTab() {
       <i class="${m ? "met" : ""}" data-h="${Math.max(3, v / mx * 78)}px" style="height:3px"></i><span class="d">${days[new Date(d + "T12:00").getDay()]}</span></div>`; }).join("")}</div></div>` : ""}`;
 }
 
-// courbes de la Bourse (comme le graphique du PC, sans le survol)
+// courbes de la Bourse (comme le graphique du PC ; le doigt posé dessus remplace le survol)
+let bxRange = 0, bxView = localStorage.gyBxView === "pages" ? "pages" : "pct";
+const pp = v => fp(v) + " p";
+// vue « Pages » : pages cumulées depuis le début de la période. Rivaux fictifs : les pages qui donneraient leur variation du jour (même règle que le PC)
+function bxDays(B, x) {
+  return x.cs.map((c, i) => { const o = i ? x.cs[i - 1] : (x.o0 ?? c), ret = c / o - 1;
+    return {o, c, pg: x.pg ? x.pg[i] : ret <= -0.0599 ? 0 : Math.max(0, ((B.tg || [])[i] || 1) * (1 + ret / .05))}; });
+}
+function bxSeries(B) {
+  const PG = bxView === "pages" && B.pg, all = [...(B.riv || []), {tk: B.tk, col: GYO_COL, cs: B.cs, o0: B.o0, pg: B.pg, me: 1}];
+  const len = Math.min(...all.map(x => x.cs.length)), n = bxRange ? Math.min(bxRange, len) : len, d0 = B.cs.length - n;
+  const days = Array.from({length: n}, (_, i) => addDays(B.day0, d0 + i));
+  const series = all.map(x => { let cum = 0; const d = bxDays(B, x).slice(-n), f = x.j ? days.findIndex(q => q >= x.j) : 0;   // arrivée en cours de route : rien avant
+    return {tk: x.tk, col: x.col || "#888", nem: x.nem, me: x.me, joined: x.j, from: f < 0 ? n : f, d, cs: d.map(q => PG ? cum += q.pg : q.c)}; });
+  return {series, days, n, PG, fmt: v => PG ? pp(v) : pc(v)};
+}
 function bxChart(B, W, H) {
-  const series = [...(B.riv || []).map(r => ({tk: r.tk, col: r.col || "#888", cs: r.cs, nem: r.nem})), {tk: B.tk, col: GYO_COL, cs: B.cs, me: 1}];
-  const n = Math.min(...series.map(x => x.cs.length)); series.forEach(x => x.cs = x.cs.slice(-n));
+  const {series, days, n, PG, fmt} = bxSeries(B);
   if (n < 2) return "";
-  const days = Array.from({length: n}, (_, i) => addDays(B.day0, i + (B.cs.length - n)));
-  const padR = 74, padB = 20, top = 10, chartB = H - padB;
-  const all = series.flatMap(x => x.cs), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
-  const mn = lo - span * .08, mx = hi + span * .1, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
+  const padR = 84, padB = 20, top = 10, chartB = H - padB;
+  const all = series.flatMap(x => x.cs.slice(x.from)), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
+  const mn = PG ? 0 : lo - span * .08, mx = hi + span * .1, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
   const step = (W - padR) / (n - 1), x = i => i * step;
   const path = pts => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`;
     const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p;
     return `C${p1[0] + (p[0] - p0[0]) / 6},${p1[1] + (p[1] - p0[1]) / 6} ${p[0] - (p3[0] - p1[0]) / 6},${p[1] - (p3[1] - p1[1]) / 6} ${p[0]},${p[1]}`; }).join("");
   let g = `<defs><linearGradient id="bxA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GYO_COL}" stop-opacity=".22"/><stop offset="1" stop-color="${GYO_COL}" stop-opacity="0"/></linearGradient>
     <filter id="bxG" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
-  for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="0" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="2" y="${y(v) - 4}" fill="#6e6e73">${pc(v)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="0" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="2" y="${y(v) - 4}" fill="#6e6e73">${fmt(v)}</text>`; }
   const lab = Math.ceil(n / 4);
   days.forEach((d, i) => { if ((n - 1 - i) % lab === 0) g += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle" fill="#6e6e73">${sh(d)}</text>`; });
-  if (mn < 100 && mx > 100) g += `<line x1="0" x2="${W - padR}" y1="${y(100)}" y2="${y(100)}" stroke="#a1a1a6" stroke-dasharray="2 5" opacity=".5"/>`;
+  if (!PG && mn < 100 && mx > 100) g += `<line x1="0" x2="${W - padR}" y1="${y(100)}" y2="${y(100)}" stroke="#a1a1a6" stroke-dasharray="2 5" opacity=".5"/>`;
   const me = series[series.length - 1], mp = me.cs.map((c, i) => [x(i), y(c)]);
   g += `<path d="${path(mp)} L${x(n - 1)},${chartB} L0,${chartB} Z" fill="url(#bxA)"/>`;
   let cross = "";
   series.slice(0, -1).forEach(sr => {
-    g += `<path d="${path(sr.cs.map((c, i) => [x(i), y(c)]))}" fill="none" stroke="${sr.col}" stroke-width="${sr.nem ? 2 : 1.6}" stroke-opacity=".85" ${sr.nem ? 'stroke-dasharray="6 4"' : ""} stroke-linecap="round"/>`;
-    for (let i = 1; i < n; i++) { const a0 = me.cs[i - 1] - sr.cs[i - 1], a1 = me.cs[i] - sr.cs[i];
+    const f = sr.from, pts = sr.cs.map((c, i) => [x(i), y(c)]).slice(f);
+    if (sr.joined && f < n) cross += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="5" fill="${sr.col}" stroke="#161619" stroke-width="2"/>`;
+    if (pts.length > 1) g += `<path d="${path(pts)}" fill="none" stroke="${sr.col}" stroke-width="${sr.nem ? 2 : 1.6}" stroke-opacity=".85" ${sr.nem ? 'stroke-dasharray="6 4"' : ""} stroke-linecap="round"/>`;
+    for (let i = f + 1; i < n; i++) { const a0 = me.cs[i - 1] - sr.cs[i - 1], a1 = me.cs[i] - sr.cs[i];
       if (a0 * a1 < 0) { const t = a0 / (a0 - a1); cross += `<circle cx="${x(i - 1) + t * step}" cy="${y(me.cs[i - 1] + t * (me.cs[i] - me.cs[i - 1]))}" r="4" fill="#161619" stroke="${a1 > 0 ? "#A6FF00" : sr.col}" stroke-width="2"/>`; } }
   });
   g += `<path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="6" opacity=".45" filter="url(#bxG)"/><path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="3" stroke-linecap="round"/>` + cross;
@@ -285,15 +300,52 @@ function bxChart(B, W, H) {
     g += `<circle cx="${px}" cy="${py}" r="${me ? 5 : 3.5}" fill="${e.sr.col}"/><path d="M${px + 6},${py} L${W - padR + 6},${e.yy}" stroke="${e.sr.col}" stroke-opacity=".35" fill="none"/>
       <rect x="${W - padR + 8}" y="${e.yy - 10}" width="${padR - 8}" height="20" rx="6" fill="${me ? e.sr.col : e.sr.col + "2e"}"/>
       <text x="${W - padR + 14}" y="${e.yy + 4}" fill="${me ? "#fff" : e.sr.col}" style="font-weight:700;font-size:10.5px">${esc(e.sr.tk)}</text>
-      <text x="${W - 5}" y="${e.yy + 4}" text-anchor="end" fill="#fff" style="font-size:10.5px">${pc(e.v)}</text>`; });
+      <text x="${W - 5}" y="${e.yy + 4}" text-anchor="end" fill="#fff" style="font-size:10.5px">${fmt(e.v)}</text>`; });
+  g += `<line id="bx-v" y1="${top}" y2="${chartB}" stroke="#a1a1a6" stroke-opacity=".5" visibility="hidden"/>`;
   return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
+
+// doigt sur le graphique : les valeurs du jour touché
+function bxTouch(ch, B) {
+  const {series, days, n, PG, fmt} = bxSeries(B), tip = document.createElement("div"); if (n < 2) return;
+  tip.className = "bx-tip"; tip.hidden = true; ch.append(tip);
+  const v = ch.querySelector("#bx-v"), W = ch.clientWidth, step = (W - 84) / (n - 1), me = series[series.length - 1], tg = (B.tg || []).slice(-n);
+  const off = () => { tip.hidden = true; v.setAttribute("visibility", "hidden"); };
+  const show = e => { const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - ch.getBoundingClientRect().left) / step)));
+    v.setAttribute("x1", i * step); v.setAttribute("x2", i * step); v.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${new Date(days[i] + "T12:00").toLocaleDateString(EN() ? "en" : "fr", {weekday: "long", day: "numeric", month: "long"})}</b><br>` +
+      series.filter(s => i >= s.from).sort((a, b) => b.cs[i] - a.cs[i]).map(s => { const q = s.d[i], x = PG ? "+" + pp(q.pg) : dpc(q.c, q.o);
+        return `<b style="color:${s.col}">${esc(s.tk)}</b> ${fmt(s.cs[i])} <span>(${L(`${x} ce jour-là`, `${x} that day`)}${s === me && B.pg && !PG ? L(` · ${pp(q.pg)} sur ${pp(tg[i])}`, ` · ${pp(q.pg)} of ${pp(tg[i])}`) : ""})</span>`; }).join("<br>");
+    tip.hidden = false; tip.style.left = i * step < W / 2 ? "auto" : "0"; tip.style.right = i * step < W / 2 ? "0" : "auto"; };
+  ch.onpointerdown = ch.onpointermove = e => { if (e.pointerType !== "mouse" || e.buttons) show(e); };
+  ch.onpointerup = ch.onpointercancel = ch.onpointerleave = off;
+}
+// pages neuves à écrire pour clôturer au-dessus de `level`, jour après jour (mêmes calculs que le PC : +10 % au plus par jour)
+function bxPlan(B, level) {
+  const [target, done0, debt] = B.k, drag = Math.min(.02, .0015 * debt), days = [];
+  for (let o = B.o, i = 0; i < 60; i++) {
+    const ret = (level + .01) / o - 1 + drag, done = i ? 0 : done0;
+    if (ret <= .10) return [...days, Math.max(0, target * (1 + ret / .05) - done)];
+    days.push(Math.max(0, target * 3 - done)); o *= 1.10 - drag;
+  }
+  return null;
+}
+function bxHint(B, r) {
+  const name = esc((r.n || "").split(" ")[0]), N = `<b style="color:${r.col}">${name}</b>`, P = pc(r.px), d = bxPlan(B, r.eod), ahead = r.px > B.px;
+  if (!d || d.length > 1) { const q = d && pp(d.reduce((a, b) => a + b, 0));
+    return `<div class="bx-far" onclick="this.classList.toggle('on')">${L(`${N} (${P}) est hors de portée aujourd'hui.`, `${N} (${P}) is out of reach today.`)}${q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to get ahead of ${name}.`)}</small>` : ""}</div>`; }
+  const n = d[0], q = `<b>${pp(n)}</b>`;
+  if (n <= .05) return `<div>${ahead ? L(`À ce rythme tu repasses devant ${N} (${P}) ce soir.`, `At this pace you'll get back ahead of ${N} (${P}) tonight.`) : L(`${N} (${P}) ne te rattrapera pas ce soir.`, `${N} (${P}) won't catch up with you tonight.`)}</div>`;
+  return `<div>${ahead ? L(`${N} est à ${P} : écris ${q} pour ${r.hm ? "passer devant" : r.f ? "la passer" : "le passer"} ce soir.`, `${N} is at ${P}: write ${q} to ${r.hm ? "get ahead" : r.f ? "pass her" : "pass him"} tonight.`)
+    : L(`Tu es devant ${N} (${P}) : encore ${q} pour ${r.hm ? "rester devant" : r.f ? "la garder derrière" : "le garder derrière"} ce soir.`, `You're ahead of ${N} (${P}): another ${q} to ${r.hm ? "stay ahead" : r.f ? "keep her behind" : "keep him behind"} tonight.`)}</div>`;
+}
+function bxSet(k, v) { if (k === "r") bxRange = v; else bxView = localStorage.gyBxView = v; board(); }
 
 function bourseTab() {
   const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
   if (!B) return `${tape()}<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
   const R = B.riv || [], up = B.c >= B.o, first = n => (n || "").split(" ")[0];
-  const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem}))].sort((a, b) => b.px - a.px);
+  const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem, hm: r.hm}))].sort((a, b) => b.px - a.px);
   const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
   const toBetter = better ? Math.max(0, B.owed - better[1] + .01) : 0;
   const P = B.bets, rv = tk => R.find(r => r.tk === tk) || {n: tk, col: "#a1a1a6"};
@@ -307,20 +359,24 @@ function bourseTab() {
   return `${tape()}<div class="card">
     <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
       <div class="bx-name">${L(`Depuis le ${sh(B.start)} · toi contre `, `Since ${sh(B.start)} · you vs `)}${R.map(r => esc(first(r.n))).join(L(" et ", " and "))}</div></div></div>
+    ${B.pg ? `<div class="bx-tools"><span class="seg">${[["pct", "%"], ["pages", "Pages"]].map(([v, t]) => `<button class="${v === bxView ? "on" : ""}" onclick="bxSet('v','${v}')">${t}</button>`).join("")}</span>
+      <span class="seg">${[[7, L("1S", "1W")], [30, "1M"], [0, L("Tout", "All")]].map(([v, t]) => `<button class="${v === bxRange ? "on" : ""}" onclick="bxSet('r',${v})">${t}</button>`).join("")}</span></div>` : ""}
     <div class="bx-quote"><span class="bx-price">${pc(B.px)}</span><span class="bx-chg ${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)} ${L("aujourd'hui", "today")}</span></div>
-    <div class="bx-live"><i></i>${L("En séance", "Market open")}</div>
+    <div class="bx-live"><i></i>${L(`En séance · clôture à ${s.dh ?? 4} h`, `Trading · closes at ${s.dh ?? 4}`)}</div>
+    ${B.k ? `<div class="bx-hint">${R.map(r => bxHint(B, r)).join("")}</div>` : ""}
     <div class="bx-chart" id="bx-chart"></div>
     <div class="lbl">${L("Classement en direct", "Live leaderboard")}</div>
     ${board.map((x, i) => `<div class="bx-row${x.me ? " me" : ""}" style="--cc:${x.col}"><span class="pos">${i + 1}</span><i></i>
-      <span class="nm"><b>${esc(x.tk)}</b> ${esc(x.n)}${x.nem ? ` <em>${L("Némésis", "Nemesis")}</em>` : ""}</span><span class="px">${pc(x.px)}</span></div>`).join("")}
+      <span class="nm"><b>${esc(x.tk)}</b> ${esc(x.n)}${x.nem ? ` <em>${L("Némésis", "Nemesis")}</em>` : ""}${x.hm ? ` <em class="hm">${L("en vrai", "for real")}</em>` : ""}</span><span class="px">${pc(x.px)}</span></div>`).join("")}
     <div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
       <div class="grade">${B.rating}${B.rating === "CCC" ? "<small>Junk</small>" : ""}</div>
       <div class="sub">${B.owed ? L(`Dette ${fp(B.owed)} p · taux ${Math.round(B.rate * 100)} %/nuit`, `Debt ${fp(B.owed)} p · ${Math.round(B.rate * 100)}%/night`) : L("Aucune dette · meilleure note", "No debt · top rating")}</div>
       <div class="bx-scale">${RATINGS.map((r, i) => `<i class="${i >= ri ? "on" : ""}"></i>`).reverse().join("")}</div>
       ${better && B.owed ? `<div class="sub" style="margin-top:8px">${L(`Rembourse ${fp(toBetter)} p pour passer <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)} %/nuit)` : ""}`, `Pay back ${fp(toBetter)} p to reach <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)}%/night)` : ""}`)}</div>` : ""}
     </div>
-    ${P && P.cur && P.cur.length ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : ""}</span></div>
-      ${P.cur.map(bet).join("")}` : ""}
+    ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.")}</span></div>
+      ${P.cur.filter(b => b.st === "open" || b.st === "pending").map(bet).join("")}` : ""}
+    ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("À plusieurs", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
   </div>`;
 }
 
@@ -356,7 +412,7 @@ function board() {
 
 function animate() {
   const ch = $("#bx-chart");
-  if (ch && ST.snap && ST.snap.bourse && ST.snap.bourse.px != null) ch.innerHTML = bxChart(ST.snap.bourse, ch.clientWidth || 340, ch.clientHeight || 230);
+  if (ch && ST.snap && ST.snap.bourse && ST.snap.bourse.px != null) { ch.innerHTML = bxChart(ST.snap.bourse, ch.clientWidth || 340, ch.clientHeight || 250); bxTouch(ch, ST.snap.bourse); }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.querySelectorAll(".rg[data-da]").forEach(c => c.setAttribute("stroke-dasharray", c.dataset.da));
     document.querySelectorAll("[data-h]").forEach(e => e.style.height = e.dataset.h);
