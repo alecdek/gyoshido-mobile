@@ -180,7 +180,7 @@ function view() {
 
 function header() {
   const s = ST.snap || {}, old = s.ts && Date.now() / 1000 - s.ts > 3 * 3600;
-  const dr = `<button class="drawb" onclick="openDraw()" aria-label="${L("Dessiner dans Storyboarder", "Draw in Storyboarder")}"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 15l1-3 6-5 2 2-6 5z"/></svg>${L("Dessiner", "Draw")}</button><button class="drawb mv" onclick="openMoves()" aria-label="${L("Mouvements de caméra", "Camera moves")}"><svg viewBox="0 0 24 24"><path d="M3 16C6 8 13 6 20 11M20 11l-1.500-5.500M20 11l-5.600.8"/></svg></button>`;
+  const dr = !s.dw ? "" : `<button class="drawb" onclick="openDraw()" aria-label="${L("Dessiner dans Storyboarder", "Draw in Storyboarder")}"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 15l1-3 6-5 2 2-6 5z"/></svg>${L("Dessiner", "Draw")}</button><button class="drawb mv" onclick="openMoves()" aria-label="${L("Mouvements de caméra", "Camera moves")}"><svg viewBox="0 0 24 24"><path d="M3 16C6 8 13 6 20 11M20 11l-1.500-5.500M20 11l-5.600.8"/></svg></button>`;
   return topBar(dr + (s.ts ? `<span class="pill${old ? " old" : ""}"><i></i>${ago(s.ts).replace(/^il y a | ago$/, "")}</span>` : ""));
 }
 
