@@ -226,7 +226,16 @@ function openDraw() {
     const dt = Math.max(1, e.timeStamp - c.ts), v = Math.hypot(e.clientX - c.cx, e.clientY - c.cy) / dt, want = Math.max(.6, Math.min(1, 1 - v * .28));
     return c.p += (want - c.p) * Math.min(1, dt / 60);
   }
+  // un point qui saute d'un coup à l'autre bout de l'écran n'est pas un geste : ignoré, sauf si le doigt y est vraiment (le suivant le confirme)
+  function odd(c, e) {
+    const d = Math.hypot(e.clientX - c.cx, e.clientY - c.cy), dt = Math.max(1, Math.min(40, e.timeStamp - c.ts)), r = box.getBoundingClientRect();
+    const out = e.clientX < r.left - 2 || e.clientY < r.top - 2 || e.clientX > r.right + 2 || e.clientY > r.bottom + 2;
+    if (!out && (d < 90 || d / dt < 10)) { c.odd = null; return false; }
+    if (!out && c.odd && Math.hypot(e.clientX - c.odd[0], e.clientY - c.odd[1]) < 60) { c.odd = null; return false; }
+    c.odd = [e.clientX, e.clientY]; return true;
+  }
   function add(c, e, type) {
+    if (type === 1 && odd(c, e)) return;
     const [X, Y] = loc(e), b = base(), x = (X - b.x) / b.w, y = (Y - b.y) / b.h, p = press(e, c); c.ts = e.timeStamp; c.cx = e.clientX; c.cy = e.clientY;
     const ev = [type, lim(x), lim(y), +Math.min(1, p).toFixed(3)], o = {x, y, p, m: type === 0, n: 0}; trail.push(o); c.last = ev;
     if (c.live) { push(ev); o.n = ++sent; } else c.buf.push([ev, o]);
@@ -293,12 +302,12 @@ function openDraw() {
   box.addEventListener("touchstart", e => { if (!e.target.closest("button,textarea,.mvg,.mvl")) e.preventDefault(); }, {passive: false});
   // et si iOS décale quand même l'écran, il revient aussitôt à sa place (sous le clavier d'iOS, seule la hauteur est libre)
   const home = () => {
-    if (closed) return; const vv = window.visualViewport, typing = ed && !turned;
+    if (closed || pts.size) return; const vv = window.visualViewport, typing = ed && !turned;
     for (const n of [box, root]) if (n.scrollLeft || n.scrollTop) n.scrollLeft = n.scrollTop = 0;
     const x = scrollX || (vv && vv.offsetLeft), y = scrollY || (vv && vv.offsetTop);
     if (Math.abs(x) >= 1 || (!typing && Math.abs(y) >= 1)) scrollTo(0, typing ? scrollY : 0);
   };
-  box.addEventListener("scroll", home, true); box.addEventListener("pointerdown", home, true); box.addEventListener("pointerup", home, true);
+  box.addEventListener("scroll", home, true); box.addEventListener("pointerdown", home, true); box.addEventListener("pointerup", () => setTimeout(home), true);
   addEventListener("scroll", home); if (window.visualViewport) visualViewport.addEventListener("scroll", home);
   for (const n of ["gesturestart", "contextmenu", "dblclick"]) box.addEventListener(n, e => e.preventDefault());
 
