@@ -264,6 +264,8 @@ body.writing #app{padding-top:0}
 .wnote button{display:block;margin-top:6px;background:none;border:0;color:var(--blue);font:600 14px -apple-system,system-ui;padding:0}
 .drawb{margin-left:auto;display:flex;align-items:center;gap:6px;border:0;border-radius:99px;background:rgba(10,132,255,.18);color:#6bb6ff;font:600 13px -apple-system,system-ui;padding:7px 12px}
 .top .drawb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.drawb+.pill{margin-left:0}
+html.drawing,html.drawing body{overflow:hidden;overscroll-behavior:none;touch-action:none}html.drawing body{position:fixed;inset:0;width:100%;height:100%;min-height:0}
+@supports(overflow:clip){#draw,#draw .dr{overflow:clip!important}}
 #draw{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0;z-index:60;background:#000;overflow:hidden;touch-action:none;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .dr{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}.dr canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
 .dbar{position:absolute;right:0;top:0;bottom:0;width:var(--s);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 9px 14px;background:#000}.dr.flip .dbar{right:auto;left:0}

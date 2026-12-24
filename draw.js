@@ -7,6 +7,7 @@ function openDraw() {
   const box = document.createElement("div"); box.id = "draw";
   box.innerHTML = `<div class="dr"><canvas class="dimg"></canvas><canvas class="dink"></canvas><button class="dzoom" hidden></button>
     <div class="dtx"></div><div class="dtip" hidden></div><div class="dpal" hidden></div><button class="dpop" hidden></button><div class="dmsg"></div><div class="dbar"></div></div>`;
+  const pageY = scrollY; document.documentElement.classList.add("drawing"); scrollTo(0, 0);   // la page derrière ne peut plus défiler
   document.body.append(box); DR.open = true;
   const q = s => box.querySelector(s), root = q(".dr"), img = q(".dimg"), ink = q(".dink"), bar = q(".dbar"), gi = img.getContext("2d"), gk = ink.getContext("2d");
   const now = () => performance.now(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -288,7 +289,17 @@ function openDraw() {
   ink.addEventListener("pointerup", up); ink.addEventListener("pointercancel", up);
   q(".dzoom").onclick = () => { Z = 1; ox = oy = 0; clamp(); draw(); };
   box.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
-  ink.addEventListener("touchstart", e => e.preventDefault(), {passive: false});
+  // un double appui ne doit jamais faire glisser l'écran : seuls les boutons et les listes gardent les gestes d'iOS
+  box.addEventListener("touchstart", e => { if (!e.target.closest("button,textarea,.mvg,.mvl")) e.preventDefault(); }, {passive: false});
+  // et si iOS décale quand même l'écran, il revient aussitôt à sa place (sous le clavier d'iOS, seule la hauteur est libre)
+  const home = () => {
+    if (closed) return; const vv = window.visualViewport, typing = ed && !turned;
+    for (const n of [box, root]) if (n.scrollLeft || n.scrollTop) n.scrollLeft = n.scrollTop = 0;
+    const x = scrollX || (vv && vv.offsetLeft), y = scrollY || (vv && vv.offsetTop);
+    if (Math.abs(x) >= 1 || (!typing && Math.abs(y) >= 1)) scrollTo(0, typing ? scrollY : 0);
+  };
+  box.addEventListener("scroll", home, true); box.addEventListener("pointerdown", home, true); box.addEventListener("pointerup", home, true);
+  addEventListener("scroll", home); if (window.visualViewport) visualViewport.addEventListener("scroll", home);
   for (const n of ["gesturestart", "contextmenu", "dblclick"]) box.addEventListener(n, e => e.preventDefault());
 
   // ---------------------------------------------------------------- colonne : fermer, pelure d'oignon, pellicule, nouvelle slide, outil, annuler
@@ -473,6 +484,8 @@ function openDraw() {
   function close() {
     closed = true; run++; hang(); clearInterval(beat); ro.disconnect(); document.removeEventListener("visibilitychange", vis); removeEventListener("orientationchange", layout); document.removeEventListener("selectionchange", sel); if (window.visualViewport) visualViewport.removeEventListener("resize", vk);
     try { lock && lock.release(); } catch (_) {} cancelAnimationFrame(af); cancelAnimationFrame(fr); clearTimeout(tt); box.remove(); DR.open = false;
+    removeEventListener("scroll", home); if (window.visualViewport) visualViewport.removeEventListener("scroll", home);
+    document.documentElement.classList.remove("drawing"); scrollTo(0, pageY);
   }
   DR.state = () => ({ok, mvOn, sent, inPic, trail: trail.length, Z, tool, at, n: film.length, film: film.map(f => f[0]), navs, lift: lift && [lift.i, lift.to], tx: tx[id()] || [], colors, ed: ed && [ed.v, ed.c], rise, fy, onion, sizes, sx, sharp, big: [...big.keys()], small: small.size});
   layout(); awake(); connect();
