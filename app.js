@@ -256,33 +256,49 @@ function bxSeries(B) {
     return {tk: x.tk, col: x.col || "#888", nem: x.nem, me: x.me, joined: x.j, from: f < 0 ? n : f, d, cs: d.map(q => PG ? cum += q.pg : q.c)}; });
   return {series, days, n, PG, fmt: v => PG ? pp(v) : pc(v)};
 }
+// entre deux clôtures (vraies, jamais modifiées), le cours tremble comme une vraie séance : marche au hasard toujours identique
+// pour un jour donné, avec des jours calmes et des jours nerveux, et une part commune à tout le marché. Même code sur PC et iPhone.
+const bxRand = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+function bxRough(tk, days, cs, from, step, cum) {   // → une liste de cours par jour (de la clôture de la veille à celle du jour)
+  const N = 2 ** Math.max(1, Math.min(6, Math.round(Math.log2(step / 2.6))));
+  return cs.map((b, i) => { if (i <= from) return null;
+    const a = cs[i - 1], own = bxRand(tk + "|" + days[i]), mkt = bxRand("marché|" + days[i]), o = Array(N + 1); o[0] = a; o[N] = b;
+    const g = (r, big) => { const z = (r() + r() + r() - 1.5) * 1.8; return r() < .12 && big ? z * 1.9 : z; };   // de temps en temps, un à-coup
+    const amp = (1.1 + .2 * Math.abs(b - a)) * (.45 + 1.1 * own() ** 1.5);
+    for (let w = N, k = 1; w > 1; w /= 2, k *= .66) for (let j = 0; j < N; j += w) {
+      const z = .85 * g(own, w > N / 8) + .5 * g(mkt), l = o[j], h = o[j + w];
+      o[j + w / 2] = cum ? l + (h - l) * Math.max(.03, Math.min(.97, .5 + .38 * z)) : (l + h) / 2 + amp * k * z; }   // pages cumulées : ne redescendent jamais
+    return o; });
+}
 function bxChart(B, W, H) {
   const {series, days, n, PG, fmt} = bxSeries(B);
   if (n < 2) return "";
   const padR = 84, padB = 20, top = 10, chartB = H - padB;
-  const all = series.flatMap(x => x.cs.slice(x.from)), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
-  const mn = PG ? 0 : lo - span * .08, mx = hi + span * .1, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
   const step = (W - padR) / (n - 1), x = i => i * step;
-  const path = pts => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`;
-    const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p;
-    return `C${p1[0] + (p[0] - p0[0]) / 6},${p1[1] + (p[1] - p0[1]) / 6} ${p[0] - (p3[0] - p1[0]) / 6},${p[1] - (p3[1] - p1[1]) / 6} ${p[0]},${p[1]}`; }).join("");
+  series.forEach(s => s.fine = bxRough(s.tk, days, s.cs, s.from, step, PG));
+  const all = series.flatMap(s => [...s.cs.slice(s.from), ...s.fine.filter(Boolean).flat()]), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
+  const mn = PG ? 0 : lo - span * .06, mx = hi + span * .08, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
+  const path = s => { let d = `M${x(s.from)},${y(s.cs[s.from])}`;
+    s.fine.forEach((o, i) => { if (o) for (let k = 1; k < o.length; k++) d += `L${(x(i - 1) + step * k / (o.length - 1)).toFixed(1)},${y(o[k]).toFixed(1)}`; }); return d; };
   let g = `<defs><linearGradient id="bxA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GYO_COL}" stop-opacity=".22"/><stop offset="1" stop-color="${GYO_COL}" stop-opacity="0"/></linearGradient>
     <filter id="bxG" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
   for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="0" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="2" y="${y(v) - 4}" fill="#6e6e73">${fmt(v)}</text>`; }
   const lab = Math.ceil(n / 4);
   days.forEach((d, i) => { if ((n - 1 - i) % lab === 0) g += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle" fill="#6e6e73">${sh(d)}</text>`; });
   if (!PG && mn < 100 && mx > 100) g += `<line x1="0" x2="${W - padR}" y1="${y(100)}" y2="${y(100)}" stroke="#a1a1a6" stroke-dasharray="2 5" opacity=".5"/>`;
-  const me = series[series.length - 1], mp = me.cs.map((c, i) => [x(i), y(c)]);
-  g += `<path d="${path(mp)} L${x(n - 1)},${chartB} L0,${chartB} Z" fill="url(#bxA)"/>`;
+  const me = series[series.length - 1], mp = path(me);
+  g += `<path d="${mp} L${x(n - 1)},${chartB} L0,${chartB} Z" fill="url(#bxA)"/>`;
   let cross = "";
   series.slice(0, -1).forEach(sr => {
     const f = sr.from, pts = sr.cs.map((c, i) => [x(i), y(c)]).slice(f);
     if (sr.joined && f < n) cross += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="5" fill="${sr.col}" stroke="#161619" stroke-width="2"/>`;
-    if (pts.length > 1) g += `<path d="${path(pts)}" fill="none" stroke="${sr.col}" stroke-width="${sr.nem ? 2 : 1.6}" stroke-opacity=".85" ${sr.nem ? 'stroke-dasharray="6 4"' : ""} stroke-linecap="round"/>`;
+    if (pts.length > 1) g += `<path d="${path(sr)}" fill="none" stroke="${sr.col}" stroke-width="1.4" stroke-opacity=".85" stroke-linejoin="round" stroke-linecap="round"/>`;
     for (let i = f + 1; i < n; i++) { const a0 = me.cs[i - 1] - sr.cs[i - 1], a1 = me.cs[i] - sr.cs[i];
-      if (a0 * a1 < 0) { const t = a0 / (a0 - a1); cross += `<circle cx="${x(i - 1) + t * step}" cy="${y(me.cs[i - 1] + t * (me.cs[i] - me.cs[i - 1]))}" r="4" fill="#161619" stroke="${a1 > 0 ? "#A6FF00" : sr.col}" stroke-width="2"/>`; } }
+      if (a0 * a1 < 0) { const A = me.fine[i], Z = sr.fine[i], m = A.length - 1; let k = m; while (k > 1 && (A[k - 1] - Z[k - 1]) * a1 > 0) k--;   // dernier croisement du jour
+        const u = A[k - 1] - Z[k - 1], t = u / (u - (A[k] - Z[k])) || 0; cross += `<circle cx="${x(i - 1) + (k - 1 + t) / m * step}" cy="${y(A[k - 1] + t * (A[k] - A[k - 1]))}" r="3" fill="#161619" stroke="${a1 > 0 ? "#A6FF00" : sr.col}" stroke-width="1.75"/>`; } }
   });
-  g += `<path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="6" opacity=".45" filter="url(#bxG)"/><path d="${path(mp)}" fill="none" stroke="${GYO_COL}" stroke-width="3" stroke-linecap="round"/>` + cross;
+  g += `<path d="${mp}" fill="none" stroke="${GYO_COL}" stroke-width="5" opacity=".28" filter="url(#bxG)"/><path d="${mp}" fill="none" stroke="${GYO_COL}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` + cross;
   const ends = series.map(sr => ({sr, v: sr.cs[n - 1], yy: y(sr.cs[n - 1])})).sort((a, b) => a.yy - b.yy);
   for (let i = 1; i < ends.length; i++) ends[i].yy = Math.max(ends[i].yy, ends[i - 1].yy + 21);
   const over = ends[ends.length - 1].yy - (chartB - 10); if (over > 0) ends.forEach(e => e.yy -= over);
