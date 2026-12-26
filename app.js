@@ -260,9 +260,12 @@ function bxSeries(B) {
 // pour un jour donné, avec des jours calmes et des jours nerveux, et une part commune à tout le marché. Même code sur PC et iPhone.
 const bxRand = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-function bxRough(tk, days, cs, from, step, cum) {   // → une liste de cours par jour (de la clôture de la veille à celle du jour)
+function bxRough(tk, days, cs, from, step, cum, soft) {   // → une liste de cours par jour (de la clôture de la veille à celle du jour)
   const N = 2 ** Math.max(1, Math.min(6, Math.round(Math.log2(step / 2.6))));
   return cs.map((b, i) => { if (i <= from) return null;
+    if (soft) {   // « Adoucir les courbes » : une ligne ronde d'une clôture à l'autre, sans secousses
+      const a = cs[i - 1], M = 24, p = i - 2 >= from ? cs[i - 2] : a, q = cs[i + 1] ?? b, c1 = a + (b - p) / 6, c2 = b - (q - a) / 6;
+      return Array.from({length: M + 1}, (_, k) => { if (k === M) return b; const t = k / M, u = 1 - t; return u * u * u * a + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * b; }); }
     const a = cs[i - 1], own = bxRand(tk + "|" + days[i]), mkt = bxRand("marché|" + days[i]), o = Array(N + 1); o[0] = a; o[N] = b;
     const g = (r, big) => { const z = (r() + r() + r() - 1.5) * 1.8; return r() < .12 && big ? z * 1.9 : z; };   // de temps en temps, un à-coup
     const amp = (1.1 + .2 * Math.abs(b - a)) * (.45 + 1.1 * own() ** 1.5);
@@ -276,7 +279,7 @@ function bxChart(B, W, H) {
   if (n < 2) return "";
   const padR = 84, padB = 20, top = 10, chartB = H - padB;
   const step = (W - padR) / (n - 1), x = i => i * step;
-  series.forEach(s => s.fine = bxRough(s.tk, days, s.cs, s.from, step, PG));
+  series.forEach(s => s.fine = bxRough(s.tk, days, s.cs, s.from, step, PG, B.sm !== 0));
   const all = series.flatMap(s => [...s.cs.slice(s.from), ...s.fine.filter(Boolean).flat()]), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
   const mn = PG ? 0 : lo - span * .06, mx = hi + span * .08, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
   const path = s => { let d = `M${x(s.from)},${y(s.cs[s.from])}`;
