@@ -384,7 +384,7 @@ function bourseTab() {
     ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : isHard(s) ? L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.") : L("Gagne : 1 p sort de ta dette. Perds : rien ne bouge.", "Win: 1 p comes off your debt. Lose: nothing changes.")}</span></div>
       ${P.vol ? `<div class="bet"><span class="what">⚡ ${L("Jour de volatilité", "Volatile day")}</span><span class="st">${L("Aujourd'hui, les paris gagnés ou perdus comptent double.", "Today, bets won or lost count double.")}</span></div>` : ""}${tipCard(B, P)}
       ${P.cur.filter(b => b.st === "open" || b.st === "pending").map(bet).join("")}` : ""}
-    ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("À plusieurs", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
+    ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("Multijoueur", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
   </div>`;
 }
 
