@@ -256,30 +256,19 @@ function bxSeries(B) {
     return {tk: x.tk, col: x.col || "#888", nem: x.nem, me: x.me, joined: x.j, from: f < 0 ? n : f, d, cs: d.map(q => PG ? cum += q.pg : q.c)}; });
   return {series, days, n, PG, fmt: v => PG ? pp(v) : pc(v)};
 }
-// entre deux clôtures (vraies, jamais modifiées), le cours tremble comme une vraie séance : marche au hasard toujours identique
-// pour un jour donné, avec des jours calmes et des jours nerveux, et une part commune à tout le marché. Même code sur PC et iPhone.
-const bxRand = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-function bxRough(tk, days, cs, from, step, cum, soft) {   // → une liste de cours par jour (de la clôture de la veille à celle du jour)
-  const N = 2 ** Math.max(1, Math.min(6, Math.round(Math.log2(step / 2.6))));
+// d'une clôture à l'autre : une ligne ronde (« Adoucir les courbes ») ou droite. Rien d'inventé entre les deux. Même code sur PC et iPhone.
+function bxLines(cs, from, soft) {   // → une liste de cours par jour (de la clôture de la veille à celle du jour)
   return cs.map((b, i) => { if (i <= from) return null;
-    if (soft) {   // « Adoucir les courbes » : une ligne ronde d'une clôture à l'autre, sans secousses
-      const a = cs[i - 1], M = 24, p = i - 2 >= from ? cs[i - 2] : a, q = cs[i + 1] ?? b, c1 = a + (b - p) / 6, c2 = b - (q - a) / 6;
-      return Array.from({length: M + 1}, (_, k) => { if (k === M) return b; const t = k / M, u = 1 - t; return u * u * u * a + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * b; }); }
-    const a = cs[i - 1], own = bxRand(tk + "|" + days[i]), mkt = bxRand("marché|" + days[i]), o = Array(N + 1); o[0] = a; o[N] = b;
-    const g = (r, big) => { const z = (r() + r() + r() - 1.5) * 1.8; return r() < .12 && big ? z * 1.9 : z; };   // de temps en temps, un à-coup
-    const amp = (1.1 + .2 * Math.abs(b - a)) * (.45 + 1.1 * own() ** 1.5);
-    for (let w = N, k = 1; w > 1; w /= 2, k *= .66) for (let j = 0; j < N; j += w) {
-      const z = .85 * g(own, w > N / 8) + .5 * g(mkt), l = o[j], h = o[j + w];
-      o[j + w / 2] = cum ? l + (h - l) * Math.max(.03, Math.min(.97, .5 + .38 * z)) : (l + h) / 2 + amp * k * z; }   // pages cumulées : ne redescendent jamais
-    return o; });
+    const a = cs[i - 1]; if (!soft) return [a, b];
+    const M = 24, p = i - 2 >= from ? cs[i - 2] : a, q = cs[i + 1] ?? b, c1 = a + (b - p) / 6, c2 = b - (q - a) / 6;
+    return Array.from({length: M + 1}, (_, k) => { if (k === M) return b; const t = k / M, u = 1 - t; return u * u * u * a + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * b; }); });
 }
 function bxChart(B, W, H) {
   const {series, days, n, PG, fmt} = bxSeries(B);
   if (n < 2) return "";
   const padR = 84, padB = 20, top = 10, chartB = H - padB;
   const step = (W - padR) / (n - 1), x = i => i * step;
-  series.forEach(s => s.fine = bxRough(s.tk, days, s.cs, s.from, step, PG, B.sm !== 0));
+  series.forEach(s => s.fine = bxLines(s.cs, s.from, B.sm !== 0));
   const all = series.flatMap(s => [...s.cs.slice(s.from), ...s.fine.filter(Boolean).flat()]), lo = Math.min(...all), hi = Math.max(...all), span = Math.max(4, hi - lo);
   const mn = PG ? 0 : lo - span * .06, mx = hi + span * .08, y = v => top + (mx - v) / (mx - mn) * (chartB - top);
   const path = s => { let d = `M${x(s.from)},${y(s.cs[s.from])}`;
