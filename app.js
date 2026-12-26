@@ -349,6 +349,14 @@ function bxHints(B) {
   const names = a => a.length > 1 ? a.slice(0, -1).join(", ") + L(" et ", " and ") + a[a.length - 1] : a[0];
   return all.filter(x => typeof x === "string").join("") + (safe.length ? `<div>${names(safe)} ${L(`ne te ${safe.length > 1 ? "rattraperont" : "rattrapera"} pas ce soir.`, "won't catch up with you tonight.")}</div>` : "") + (far.length ? `<div class="bx-far" onclick="this.classList.toggle('on')">${names(far.map(x => x.who))} ${far.length > 1 ? L("sont hors de portée aujourd'hui… en principe.", "are out of reach today… in theory.") : L("est hors de portée aujourd'hui… en principe.", "is out of reach today… in theory.")}${far.map(x => x.more).join("")}</div>` : "");
 }
+// tuyau du jour : ce qu'il faut écrire s'il est vrai, et s'il est faux
+function tipCard(B, P) {
+  const r = P.tip && (B.riv || []).find(x => x.tk === P.tip[0]); if (!r || !B.k) return "";
+  const one = v => { const d = bxPlan(B, v); return d && d.length === 1 ? d[0] : null; }, y = one(P.tip[1]), n = one(r.eod), name = esc((r.n || "").split(" ")[0]);
+  const more = y == null || (n != null && n <= .05) ? "" : (y <= .05 ? L("Si c'est vrai, tu finis déjà devant.", "If it's true, you already finish ahead.") : L(`Si c'est vrai, encore ${pp(y)} pour finir devant.`, `If it's true, ${pp(y)} more to finish ahead.`))
+    + (n == null ? L(" Sinon, c'est hors de portée.", " If not, it's out of reach.") : L(` Sinon, il en faut ${pp(n)}.`, ` If not, you need ${pp(n)}.`));
+  return `<div class="bet" style="--cc:${r.col}"><span class="what">🤫 ${L(`Il paraît que ${name} n'écrira rien ce soir.`, `Word is ${name} won't write a thing tonight.`)}</span><span class="st">${L("Vrai deux fois sur trois.", "True two times out of three.")} ${more}</span></div>`;
+}
 function bxSet(k, v) { if (k === "r") bxRange = v; else bxView = localStorage.gyBxView = v; board(); }
 
 function bourseTab() {
@@ -359,13 +367,14 @@ function bourseTab() {
   const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
   const toBetter = better ? Math.max(0, B.owed - better[1] + .01) : 0;
   const P = B.bets, rv = tk => R.find(r => r.tk === tk) || {n: tk, col: "#a1a1a6"};
-  const bet = b => { const mine = b.by === "me", solo = mine && !b.rv, r = solo ? {n: "", col: GYO_COL} : rv(mine ? b.rv : b.by), fn = esc(first(r.n));
+  const bet = b => { const x2 = P.vol ? 2 : 1, mine = b.by === "me", solo = mine && !b.rv, r = solo ? {n: "", col: GYO_COL} : rv(mine ? b.rv : b.by), fn = esc(first(r.n));
     const tag = b.wait ? L("En attente", "Waiting") : {open: L("En cours", "Live"), pending: L("Défi !", "Challenge!"), won: L("Gagné", "Won"), lost: L("Perdu", "Lost"), declined: L("Refusé", "Declined"), void: L("Annulé", "Void")}[b.st];
     const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> of debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> of debt`)
       : b.st === "pending" ? L("Réponds sur le PC.", "Answer on the PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
-      : L(`Gagné : <b>jusqu'à −${fp(b.stake * (b.odds || 1))} p</b> de dette · perdu : <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>up to −${fp(b.stake * (b.odds || 1))} p</b> of debt · lose: <b>+${fp(b.stake)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
-    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
-      <span class="what">${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}</span><span class="st">${st}</span></div>`; };
+      : b.sh ? L(`Au-dessus, c'est l'inverse, et le double dès ${pc(b.sh[0] * 1.05)}. Pour l'instant : <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> de dette.`, `Above it, it's the other way round, and double from ${pc(b.sh[0] * 1.05)}. Right now: <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> of debt.`)
+      : L(`Gagné : <b>jusqu'à −${fp(b.stake * (b.odds || 1) * x2)} p</b> de dette · perdu : <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>up to −${fp(b.stake * (b.odds || 1) * x2)} p</b> of debt · lose: <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
+    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : b.sh ? L(`${fn} te vend à découvert`, `${fn} is shorting you`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
+      <span class="what">${b.sh ? L(`Sous ${pc(b.sh[0])} ce soir, tu lui dois l'écart en pages.`, `Below ${pc(b.sh[0])} tonight, you owe the gap in pages.`) : `${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}`}</span><span class="st">${st}</span></div>`; };
   return `${tape()}<div class="card">
     <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
       <div class="bx-name">${L(`Depuis le ${sh(B.start)} · toi contre `, `Since ${sh(B.start)} · you vs `)}${R.map(r => esc(first(r.n))).join(L(" et ", " and "))}</div></div></div>
@@ -385,6 +394,7 @@ function bourseTab() {
       ${better && B.owed ? `<div class="sub" style="margin-top:8px">${L(`Rembourse ${fp(toBetter)} p pour passer <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)} %/nuit)` : ""}`, `Pay back ${fp(toBetter)} p to reach <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)}%/night)` : ""}`)}</div>` : ""}
     </div>
     ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.")}</span></div>
+      ${P.vol ? `<div class="bet"><span class="what">⚡ ${L("Jour de volatilité", "Volatile day")}</span><span class="st">${L("Aujourd'hui, les paris gagnés ou perdus comptent double.", "Today, bets won or lost count double.")}</span></div>` : ""}${tipCard(B, P)}
       ${P.cur.filter(b => b.st === "open" || b.st === "pending").map(bet).join("")}` : ""}
     ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("À plusieurs", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
   </div>`;
