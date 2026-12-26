@@ -20,6 +20,11 @@ const LOGO = `<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradien
 const RATINGS = [["AAA", 0.001, .05], ["AA", 2, .05], ["A", 5, .07], ["BBB", 8, .09], ["BB", 12, .11], ["B", 15, .13], ["CCC", Infinity, .15]];
 const RATING_COL = {AAA: "#A6FF00", AA: "#A6FF00", A: "#c6f432", BBB: "#ffd60a", BB: "#ff9f0a", B: "#ff6b3d", CCC: "#FA114F"};
 const rateIdx = owed => RATINGS.findIndex(r => owed < r[1]);
+// mode difficile (core.hard sur le PC) : note et taux qui grimpe ; sinon 5 %, sans note. Vieux PC sans ce réglage : tout difficile
+const isHard = s => !s || !s.hd || !!s.hd[0];
+const rateOf = (s, owed) => isHard(s) ? RATINGS[Math.max(0, rateIdx(owed))][2] : .05;
+const rateTxt = (s, owed) => { const n = RATINGS[Math.max(0, rateIdx(owed))][0], p = Math.round(rateOf(s, owed) * 100);
+  return isHard(s) ? L(`En ${n}, elle prend ${p} % chaque nuit.`, `At ${n}, it grows ${p}% every night.`) : L(`Elle prend ${p} % chaque nuit.`, `It grows ${p}% every night.`); };
 // phase Outline (projet en cours sur le PC) : l'objectif du jour se lit en minutes de travail ; le PC envoie le score du
 // jour (pages + outline), converti ici : objectif de minutes ÷ objectif de pages du jour
 const olPer = s => s && s.ol && s.base > 0 ? s.ol.mg / s.base : 0;
@@ -158,7 +163,8 @@ function view() {
   for (let i = 0; i < 60 && s.day < td; i++) {
     const met = (s.done || 0) >= (s.target || 0) - 1e-3;
     const rest = Math.max(0, (s.target || 0) - (s.done || 0));
-    const rate = RATINGS[Math.max(0, rateIdx(rest))][2];
+    const rate = rateOf(s, rest);
+    if (s.hd) s.hd = [s.hd[1], s.hd[1]];
     const debt = rest > 1e-3 ? rest * (1 + rate) : 0;
     s.streak = met ? (s.streak || 0) : 0;
     s.ddays = debt ? (s.ddays || 0) + 1 : 0;
@@ -202,40 +208,20 @@ function ring(cx, r, w, frac, color) {
     <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="${w + .5}" stroke-dasharray="${back} ${C}" stroke-dashoffset="${-(t * C - back)}" transform="rotate(-90 ${cx} ${cx})"/></g>`;
 }
 
-// bandeau défilant du haut, comme sur le PC
-function tape() {
-  const s = view(), B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
-  const items = [];
-  if (B) {
-    const up = B.c >= B.o, board = [{px: B.px, me: 1}, ...(B.riv || [])].sort((a, b) => b.px - a.px);
-    items.push(`<span><b>${esc(B.tk)}</b> ${pc(B.px)} <span class="${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)}</span></span>`,
-      `<span>${L("RANG", "RANK")} <b>${board.findIndex(x => x.me) + 1}/${board.length}</b></span>`,
-      ...(B.riv || []).map(r => `<span><b>${esc(r.tk)}</b> ${pc(r.px)} <span class="${r.px > B.px ? "dn" : "up"}">${r.px > B.px ? L("devant toi", "ahead of you") : L("derrière toi", "behind you")}</span></span>`),
-      `<span>${L("NOTE", "RATING")} <b style="color:${RATING_COL[B.rating] || "#fff"}">${B.rating}</b></span>`);
-  }
-  const left = s.left ?? s.debt ?? 0, per = olPer(s);
-  if (per) items.unshift(`<span>OUTLINE <b>${esc(s.ol.n)}</b></span>`);
-  items.push(`<span>${L("DETTE", "DEBT")} <b>${per ? mn(left * per) : fp(left) + " p"}</b>${left ? ` <span class="dn">${Math.round(RATINGS[Math.max(0, rateIdx(left))][2] * 100)} %/${L("nuit", "night")}</span>` : ""}</span>`,
-    `<span>${L("OBJECTIF", "GOAL")} <b>${per ? mn(s.target * per) : fp(s.target) + " p"}</b></span>`, `<span>${L("SÉRIE", "STREAK")} <b>${s.streak || 0} ${L("j", "d")}</b></span>`);
-  const h = items.join("");
-  return `<div class="tape"><div class="tape-in" style="--tape-d:${Math.max(25, items.length * 5)}s">${h}${h}</div></div>`;
-}
-
 function todayTab() {
   const s = view(), done = s.done || 0, tgt = s.target || 0, wk = s.week || [0, 0];
   const fT = tgt ? done / tgt : (done > 0 ? 1 : 0), fW = wk[1] ? wk[0] / wk[1] : 0, fS = s.best ? (s.streak || 0) / Math.max(7, s.best) : 0;
-  const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, ri = rateIdx(left), per = olPer(s);
+  const left = s.left ?? s.debt ?? 0, owed = s.debt || 0, per = olPer(s);
   const debt = owed && per ? `<div class="debt${left ? "" : " paid"}">${left
-      ? L(`<b>Dette : ${mn(left * per)}</b> de travail${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${mn(s.ol.mg)} + dette ${mn(owed * per)}. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
-          `<b>Debt: ${mn(left * per)}</b> of work${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${mn(s.ol.mg)} + debt ${mn(owed * per)}. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
+      ? L(`<b>Dette : ${mn(left * per)}</b> de travail${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${mn(s.ol.mg)} + dette ${mn(owed * per)}. ${rateTxt(s, left)}</span>`,
+          `<b>Debt: ${mn(left * per)}</b> of work${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${mn(s.ol.mg)} + debt ${mn(owed * per)}. ${rateTxt(s, left)}</span>`)
       : L(`<b>Dette remboursée</b> · ${mn(owed * per)} rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${mn(owed * per)} caught up today`)}</div>` : owed ? `<div class="debt${left ? "" : " paid"}">${left
-      ? L(`<b>Dette : ${fp(left)} p</b>${s.interest ? ` · dont +${fp(s.interest)} p d'intérêts cette nuit` : ""}${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. En ${RATINGS[ri][0]}, elle prend ${Math.round(RATINGS[ri][2] * 100)} % chaque nuit.</span>`,
-          `<b>Debt: ${fp(left)} p</b>${s.interest ? ` · incl. +${fp(s.interest)} p interest tonight` : ""}${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. At ${RATINGS[ri][0]}, it grows ${Math.round(RATINGS[ri][2] * 100)}% every night.</span>`)
+      ? L(`<b>Dette : ${fp(left)} p</b>${s.interest ? ` · dont +${fp(s.interest)} p d'intérêts cette nuit` : ""}${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. ${rateTxt(s, left)}</span>`,
+          `<b>Debt: ${fp(left)} p</b>${s.interest ? ` · incl. +${fp(s.interest)} p interest tonight` : ""}${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. ${rateTxt(s, left)}</span>`)
       : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p caught up today`)}</div>` : "";
   const bv = x => per ? (x[3] || 0) : x[1], w7 = s.w7 || [], mx = Math.max(per ? 30 : 1, ...w7.map(bv));
   const days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
-  return `${tape()}
-  <div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${per ? esc(s.ol.n) + " · Outline" : esc(s.proj || "")}</span></h2>
+  return `<div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${per ? esc(s.ol.n) + " · Outline" : esc(s.proj || "")}</span></h2>
     <div class="rings-row"><svg class="rings" viewBox="0 0 170 170">${ring(85, 72, 18, fT, "#FA114F") + ring(85, 51, 18, fW, "#A6FF00") + ring(85, 30, 18, fS, "#00E5FF")}</svg>
       <div class="legend">
         ${per ? `<div><div class="k">${L("Outline du jour", "Today's outline")}</div><div class="v">${Math.round(done * per)}<small> / ${Math.round(tgt * per)} min</small></div></div>`
@@ -361,7 +347,7 @@ function bxSet(k, v) { if (k === "r") bxRange = v; else bxView = localStorage.gy
 
 function bourseTab() {
   const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
-  if (!B) return `${tape()}<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
+  if (!B) return `<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
   const R = B.riv || [], up = B.c >= B.o, first = n => (n || "").split(" ")[0];
   const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem, hm: r.hm}))].sort((a, b) => b.px - a.px);
   const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
@@ -372,10 +358,11 @@ function bourseTab() {
     const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> of debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> of debt`)
       : b.st === "pending" ? L("Réponds sur le PC.", "Answer on the PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
       : b.sh ? L(`Au-dessus, c'est l'inverse, et le double dès ${pc(b.sh[0] * 1.05)}. Pour l'instant : <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> de dette.`, `Above it, it's the other way round, and double from ${pc(b.sh[0] * 1.05)}. Right now: <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> of debt.`)
+      : !isHard(s) ? L(`Gagné : <b>jusqu'à −1 p</b> de dette · perdu : rien.`, `Win: <b>up to −1 p</b> of debt · lose: nothing.`)
       : L(`Gagné : <b>jusqu'à −${fp(b.stake * (b.odds || 1) * x2)} p</b> de dette · perdu : <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>up to −${fp(b.stake * (b.odds || 1) * x2)} p</b> of debt · lose: <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
     return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : b.sh ? L(`${fn} te vend à découvert`, `${fn} is shorting you`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
       <span class="what">${b.sh ? L(`Sous ${pc(b.sh[0])} ce soir, tu lui dois l'écart en pages.`, `Below ${pc(b.sh[0])} tonight, you owe the gap in pages.`) : `${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}`}</span><span class="st">${st}</span></div>`; };
-  return `${tape()}<div class="card">
+  return `<div class="card">
     <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
       <div class="bx-name">${L(`Depuis le ${sh(B.start)} · toi contre `, `Since ${sh(B.start)} · you vs `)}${R.map(r => esc(first(r.n))).join(L(" et ", " and "))}</div></div></div>
     ${B.pg ? `<div class="bx-tools"><span class="seg">${[["pct", "%"], ["pages", "Pages"]].map(([v, t]) => `<button class="${v === bxView ? "on" : ""}" onclick="bxSet('v','${v}')">${t}</button>`).join("")}</span>
@@ -387,13 +374,14 @@ function bourseTab() {
     <div class="lbl">${L("Classement en direct", "Live leaderboard")}</div>
     ${board.map((x, i) => `<div class="bx-row${x.me ? " me" : ""}" style="--cc:${x.col}"><span class="pos">${i + 1}</span><i></i>
       <span class="nm"><b>${esc(x.tk)}</b> ${esc(x.n)}${x.nem ? ` <em>${L("Némésis", "Nemesis")}</em>` : ""}${x.hm ? ` <em class="hm">${L("en vrai", "for real")}</em>` : ""}</span><span class="px">${pc(x.px)}</span></div>`).join("")}
-    <div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
+    ${!isHard(s) ? `<div class="bx-rating" style="--rc:${B.owed ? "#ff9f0a" : "#A6FF00"}"><div class="lbl">${L("À rattraper", "To catch up")}</div>
+      <div class="grade">${B.owed ? fp(B.owed) + " p" : L("Rien", "Nothing")}</div><div class="sub">${B.owed ? L("+5 % chaque nuit", "+5% every night") : L("Aucune dette", "No debt")}</div></div>` : `<div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
       <div class="grade">${B.rating}${B.rating === "CCC" ? "<small>Junk</small>" : ""}</div>
       <div class="sub">${B.owed ? L(`Dette ${fp(B.owed)} p · taux ${Math.round(B.rate * 100)} %/nuit`, `Debt ${fp(B.owed)} p · ${Math.round(B.rate * 100)}%/night`) : L("Aucune dette · meilleure note", "No debt · top rating")}</div>
       <div class="bx-scale">${RATINGS.map((r, i) => `<i class="${i >= ri ? "on" : ""}"></i>`).reverse().join("")}</div>
       ${better && B.owed ? `<div class="sub" style="margin-top:8px">${L(`Rembourse ${fp(toBetter)} p pour passer <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)} %/nuit)` : ""}`, `Pay back ${fp(toBetter)} p to reach <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)}%/night)` : ""}`)}</div>` : ""}
-    </div>
-    ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.")}</span></div>
+    </div>`}
+    ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : isHard(s) ? L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.") : L("Gagne : 1 p sort de ta dette. Perds : rien ne bouge.", "Win: 1 p comes off your debt. Lose: nothing changes.")}</span></div>
       ${P.vol ? `<div class="bet"><span class="what">⚡ ${L("Jour de volatilité", "Volatile day")}</span><span class="st">${L("Aujourd'hui, les paris gagnés ou perdus comptent double.", "Today, bets won or lost count double.")}</span></div>` : ""}${tipCard(B, P)}
       ${P.cur.filter(b => b.st === "open" || b.st === "pending").map(bet).join("")}` : ""}
     ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("À plusieurs", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
