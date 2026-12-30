@@ -46,16 +46,16 @@ function openDraw() {
     pc = dc = null; ok = false; cur = null; pts.clear(); ges = null; }
   async function connect() {
     const me = ++run; hang(); trail = []; sent = inPic = navs = 0; hdr = null; asked.clear();
-    if (!ST.gh || !ST.snap || !ST.snap.ln) return msg(L("Dessin pas encore disponible", "Drawing isn't available yet"), L("Dans Gyoshido sur le PC : Réglages → iPhone, relie cet iPhone et ajoute la clé d'écriture.", "In Gyoshido on the PC: Settings → iPhone, link this iPhone and add the writing key."));
+    if (!ST.gh || !ST.snap || !ST.snap.ln) return msg(L("Dessin pas encore disponible", "Drawing isn't set up yet"), L("Dans Gyoshido sur le PC : Réglages → iPhone, relie cet iPhone et ajoute la clé d'écriture.", "In Gyoshido on your PC, go to Settings → iPhone, link this iPhone and add the writing key."));
     if (!window.RTCPeerConnection) return msg(L("Mets l'iPhone à jour pour dessiner ici.", "Update your iPhone to draw here."));
-    msg(L("Connexion à Storyboarder…", "Connecting to Storyboarder…"), L("Quelques secondes. Un storyboard doit être ouvert sur le PC.", "A few seconds. A storyboard must be open on the PC."));
+    msg(L("Connexion à Storyboarder…", "Connecting to Storyboarder…"), L("Quelques secondes. Un storyboard doit être ouvert sur le PC.", "This takes a few seconds. Keep a storyboard open on your PC."));
     let r; try { r = await dial(me); } catch (e) { r = String(e.message || e); }
     if (me !== run || closed) return;
     if (r === "open") { live = now(); return; }
     hang();
-    if (r === "none") msg(L("Le PC ne répond pas", "The PC isn't answering"), L("Gyoshido doit tourner et Storyboarder être ouvert.", "Gyoshido must be running and Storyboarder open."), true);
-    else if (r === "empty") msg(L("Ouvre un storyboard sur le PC", "Open a storyboard on the PC"), "", true);
-    else if (r === "net") msg(L("Le PC répond, mais ce réseau bloque la liaison directe", "The PC answers, but this network blocks the direct link"), L("Relie le PC au partage de connexion de l'iPhone, puis réessaie.", "Connect the PC to the iPhone's hotspot, then try again."), true);
+    if (r === "none") msg(L("Le PC ne répond pas", "Your PC isn't responding"), L("Gyoshido doit tourner et Storyboarder être ouvert.", "Make sure Gyoshido is running and Storyboarder is open."), true);
+    else if (r === "empty") msg(L("Ouvre un storyboard sur le PC", "Open a storyboard on your PC"), "", true);
+    else if (r === "net") msg(L("Le PC répond, mais ce réseau bloque la liaison directe", "Your PC responds, but this network blocks the connection"), L("Relie le PC au partage de connexion de l'iPhone, puis réessaie.", "Connect your PC to your iPhone's hotspot, then try again."), true);
     else msg(L("Connexion impossible", "Can't connect"), esc(r), true);
   }
   function lost() { if (closed) return; hang(); run++; if (!document.hidden) connect(); }
@@ -71,8 +71,8 @@ function openDraw() {
     else if (m.l) slides(m.l, m.w);
     else if (m.i !== undefined) { trim(m.i); drawInk(); }
     else if (m.s === "ok") { ok = true; msg(""); cmd("tool", tool); hint(); }
-    else if (m.s === "empty") { ok = false; msg(L("Ouvre un storyboard sur le PC", "Open a storyboard on the PC"), L("Le dessin démarre tout seul.", "Drawing starts by itself.")); }
-    else if (m.s === "taken" || m.s === "off") { run++; hang(); msg(m.s === "taken" ? L("Un autre iPhone a pris la main", "Another iPhone took over") : L("Liaison fermée par le PC", "The PC closed the link"), "", true); }
+    else if (m.s === "empty") { ok = false; msg(L("Ouvre un storyboard sur le PC", "Open a storyboard on your PC"), L("Le dessin démarre tout seul.", "You'll be able to draw right away.")); }
+    else if (m.s === "taken" || m.s === "off") { run++; hang(); msg(m.s === "taken" ? L("Un autre iPhone a pris la main", "Another iPhone took over") : L("Liaison fermée par le PC", "Your PC closed the connection"), "", true); }
   }
   const say = o => { if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); };
   let out = [], sent = 0, inPic = 0;
@@ -315,7 +315,7 @@ function openDraw() {
   const col = k => k !== "eraser" && colors[k] || SHOW[k][0];
   let mvOn = true, mvGen, colors = {}, tool = localStorage.gyTool || "light-pencil", onion = localStorage.gyOnion === "1", sizes = {};
   const ico = s => `<svg viewBox="0 0 24 24">${s}</svg>`, SHOW = {"light-pencil": ["#90cbf9", 5, 1], pencil: ["#3a3a3a", 3, .9], "note-pen": ["#43a047", 9, 1], brush: ["#90cbf9", 10, .8], tone: ["#162a3f", 26, .12], eraser: ["#fff", 11, 1]};
-  const T = [["light-pencil", L("Crayon clair", "Light pencil")], ["pencil", L("Crayon", "Pencil")], ["note-pen", L("Mouvement", "Movement")], ["brush", L("Pinceau", "Brush")], ["tone", L("Ombre", "Tone")], ["eraser", L("Gomme", "Eraser")]];
+  const T = [["light-pencil", L("Crayon clair", "Light pencil")], ["pencil", L("Crayon", "Pencil")], ["note-pen", L("Mouvement", "Movement")], ["brush", L("Pinceau", "Brush")], ["tone", L("Ombre", "Shading")], ["eraser", L("Gomme", "Eraser")]];
   if (!SHOW[tool]) tool = "light-pencil";
   const wave = (k, h = 34) => { const [, w, o] = SHOW[k], c = col(k), n = wave.n = (wave.n || 0) + 1;   // un motif par icône : celui d'un panneau fermé ne s'affiche pas ailleurs
     return `<svg class="wv" viewBox="0 0 90 ${h}">${k === "eraser" ? `<path d="M6 ${h / 2}h78" stroke="#9aa0a6" stroke-width="${h * .6}"/>` : ""}${k === "tone" ? [20, 14, 8].map(v => `<path d="M10 ${h * .62}C26 ${h * .1} 38 ${h * .1} 48 ${h * .5}S70 ${h * .9} 80 ${h * .36}" stroke="${c}" stroke-width="${v}" opacity=".14"/>`).join("") : ""}<path d="M10 ${h * .62}C26 ${h * .1} 38 ${h * .1} 48 ${h * .5}S70 ${h * .9} 80 ${h * .36}" stroke="${k === "note-pen" ? `url(#gyh${n})` : c}" stroke-width="${k === "note-pen" && h > 34 ? 14 : w}" opacity="${o}"/>${k === "note-pen" ? `<defs><pattern id="gyh${n}" width="${h > 34 ? 12 : 5}" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${h > 34 ? 8 : 3}" height="5" fill="${c}"/></pattern></defs>` : ""}</svg>`; };
@@ -326,9 +326,9 @@ function openDraw() {
   const filmBox = q(".dfilm"), strip_ = filmBox.firstElementChild, P = q(".dpal"), pp = q(".dpop"), key = k => bar.querySelector(`[data-k=${k}]`);
   const COL = ["#000000", "#5f6368", "#9aa0a6", "#d0d3d8", "#8d5a3b", "#e8b98a", "#e53935", "#ff7a00", "#ffc400", "#43a047", "#00a99d", "#162a3f", "#90cbf9", "#1e88e5", "#3949ab", "#7e57c2", "#d81b60", "#f48fb1"];
   P.innerHTML = `<div class="dtl">${T.map(([k, n]) => `<button data-t="${k}" aria-label="${n}">${wave(k)}<small>${n}</small></button>`).join("")}</div>
-    <div class="dcl" hidden>${COL.map(c => `<button data-c="${c}" style="background:${c}" aria-label="${L("Couleur", "Colour")} ${c}"></button>`).join("")}</div>
+    <div class="dcl" hidden>${COL.map(c => `<button data-c="${c}" style="background:${c}" aria-label="${L("Couleur", "Color")} ${c}"></button>`).join("")}</div>
     <div class="dsz"><svg viewBox="0 0 200 30" preserveAspectRatio="none"><path d="M4 15L196 3v24z" fill="#48484a" stroke="none"/></svg><i></i></div>
-    <button class="dmv" role="switch"><span>${L("Afficher et exporter les mouvements", "Show and export movements")}</span><i></i></button>`;
+    <button class="dmv" role="switch"><span>${L("Afficher et exporter les mouvements", "Show and export camera moves")}</span><i></i></button>`;
   const sz = P.querySelector(".dsz"), knob = sz.querySelector("i"), MAX = 120, px = () => sizes[tool] || 20;
   function paint() {
     key("tool").innerHTML = wave(tool, 40); key("onion").classList.toggle("on", onion);
@@ -340,7 +340,7 @@ function openDraw() {
   function pal(v, c) { P.hidden = !v; P.querySelector(".dcl").hidden = !c; P.querySelector(".dtl").hidden = !!c; key("tool").classList.toggle("on", v); }
   function pop(i) { pp.hidden = i < 0; if (i >= 0) pp.style.top = Math.max(8, Math.min(H - 60, filmBox.offsetTop + i * step_() - fy)) + "px"; }
   pp.innerHTML = ico('<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M20 9v9a2 2 0 0 1-2 2H9"/>') + L("Dupliquer", "Duplicate"); pp.onclick = () => go("dup");
-  P.querySelector(".dmv").onclick = () => { mvOn = !mvOn; cmd("mv", mvOn ? 1 : 0); paint(); tip(mvOn ? L("Mouvements visibles, et dans les exports", "Movements shown, and in exports") : L("Mouvements masqués, gardés dans le storyboard", "Movements hidden, kept in the storyboard")); };
+  P.querySelector(".dmv").onclick = () => { mvOn = !mvOn; cmd("mv", mvOn ? 1 : 0); paint(); tip(mvOn ? L("Mouvements visibles, et dans les exports", "Camera moves on, exports included") : L("Mouvements masqués, gardés dans le storyboard", "Camera moves hidden, but still in the storyboard")); };
   function pick(k) { if (k === "note-pen") mvOn = true; tool = localStorage.gyTool = k; cmd("tool", tool); paint(); }
   function dye(c) { colors[tool] = c; cmd("tool", tool); cmd("color", tool, parseInt(c.slice(1), 16)); paint(); setTimeout(() => pal(false), 160); }
   function hold(b, tap, long) {   // maintenu : les couleurs ; on peut lâcher directement sur l'une d'elles
@@ -354,7 +354,7 @@ function openDraw() {
   P.querySelectorAll("[data-t]").forEach(b => hold(b, () => { pick(b.dataset.t); setTimeout(() => pal(false), 160); }, () => { pick(b.dataset.t); pal(true, tool !== "eraser"); }));
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => dye(b.dataset.c));
   key("x").onclick = () => close(); key("undo").onclick = () => cmd("undo"); key("new").onclick = () => { pal(false); go("new"); }; hold(key("tool"), () => { pop(-1); pal(P.hidden); }, () => { pop(-1); pal(true, tool !== "eraser"); });
-  key("onion").onclick = () => { onion = !onion; localStorage.gyOnion = onion ? "1" : "0"; near(); paint(); draw(); tip(onion ? at ? L("Board d'avant en transparence", "Previous board shows through") : L("Pelure d'oignon : visible dès le deuxième board", "Onion skin: shows from the second board on") : L("Pelure d'oignon masquée", "Onion skin off")); };
+  key("onion").onclick = () => { onion = !onion; localStorage.gyOnion = onion ? "1" : "0"; near(); paint(); draw(); tip(onion ? at ? L("Board d'avant en transparence", "Onion skin on: you can see the previous board") : L("Pelure d'oignon : visible dès le deuxième board", "Onion skin: starts with your second board") : L("Pelure d'oignon masquée", "Onion skin off")); };
   let tt = 0; function tip(t, ms = 1600) { const e = q(".dtip"); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, ms); }
   function hint() { const n = +localStorage.gyDrawTip || 0; if (n < 2) { localStorage.gyDrawTip = n + 1; tip(L("Glisse à deux doigts vers la gauche : board suivant", "Swipe left with two fingers: next board"), 4500); } }
   // épaisseur : on glisse, et le vrai diamètre s'affiche sur la planche
@@ -382,7 +382,7 @@ function openDraw() {
   }
   function place_(b) { TB.hidden = !!sx; TB.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;font-size:${b.h * .04}px`; }
   function put(i, x, y, t) {
-    const u = id(), r = v => +v.toFixed(4); if (!ok || !u) { texts(); return tip(L("Pas relié au PC : texte non enregistré", "Not linked to the PC: note not saved")); }
+    const u = id(), r = v => +v.toFixed(4); if (!ok || !u) { texts(); return tip(L("Pas relié au PC : texte non enregistré", "Not connected to your PC: text not saved")); }
     tx[u] = (tx[u] || []).filter(e => e[0] !== i); if (t) tx[u].push([i, r(x), r(y), t]); navs++; cmd("text", temp(u) ? "" : u, i, r(x), r(y), t); texts();
   }
   // écrire : directement sur la planche, à sa place. Toucher ailleurs pour finir ; vider le texte le supprime.
@@ -406,7 +406,7 @@ function openDraw() {
     if (Math.abs(n - rise) > 1) { rise = n; draw(); }
   }
   function done(t) {
-    if (!ed) return; if (t === undefined && !ok) return tip(L("Reconnexion au PC… réessaie dans un instant", "Reconnecting to the PC… try again in a moment"));
+    if (!ed) return; if (t === undefined && !ok) return tip(L("Reconnexion au PC… réessaie dans un instant", "Reconnecting to your PC… try again in a moment"));
     const {it, x, y, u, w, kb, ta} = ed, v = t === undefined ? ed.v.trim() : t; clearInterval(kr); clearTimeout(kh); if (kp && kp.alt) kp.alt.remove(); kp = null; ed = null; rise = 0; ta.blur(); w.remove(); kb.remove(); scrollTo(0, 0);
     if ((id() === u || temp(u)) && (it ? v !== it[3] : v)) put(it ? it[0] : Math.random().toString(36).slice(2, 9), x, y, v); else texts();
     draw();

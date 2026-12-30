@@ -92,14 +92,14 @@ function shRefresh() {
 function shSave() {
   const f = SH.files[SH.i];
   if (!f) return setTimeout(shSave, 80);
-  return shGive(f, L("Touche « Enregistrer l'image » pour la mettre dans Photos.", "Tap “Save Image” to put it in Photos."));
+  return shGive(f, L("Touche « Enregistrer l'image » pour la mettre dans Photos.", "Tap “Save Image” to add it to Photos."));
 }
 async function shGive(f, hint = "") {
   const say = t => { const m = $("#shm"); if (m) m.textContent = t; };
   try {
     if (isIOS && navigator.canShare && navigator.canShare({files: [f]})) { say(hint); await navigator.share({files: [f]}); return say(""); }
     const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10e3);
-  } catch (e) { say(e.name === "AbortError" ? "" : $("#shp") ? L("Partage impossible.", "Couldn't share.") : L("Garde le doigt sur l'image, puis « Enregistrer dans Photos ».", "Press and hold the image, then “Save to Photos”.")); }
+  } catch (e) { say(e.name === "AbortError" ? "" : $("#shp") ? L("Partage impossible.", "Couldn't share.") : L("Garde le doigt sur l'image, puis « Enregistrer dans Photos ».", "Press and hold the image, then tap “Save to Photos”.")); }
 }
 
 // ---- photo au format story, stats posées dessus (le doigt les monte ou les descend)

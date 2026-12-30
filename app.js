@@ -24,7 +24,7 @@ const rateIdx = owed => RATINGS.findIndex(r => owed < r[1]);
 const isHard = s => !s || !s.hd || !!s.hd[0];
 const rateOf = (s, owed) => isHard(s) ? RATINGS[Math.max(0, rateIdx(owed))][2] : .05;
 const rateTxt = (s, owed) => { const n = RATINGS[Math.max(0, rateIdx(owed))][0], p = Math.round(rateOf(s, owed) * 100);
-  return isHard(s) ? L(`En ${n}, elle prend ${p} % chaque nuit.`, `At ${n}, it grows ${p}% every night.`) : L(`Elle prend ${p} % chaque nuit.`, `It grows ${p}% every night.`); };
+  return isHard(s) ? L(`En ${n}, elle prend ${p} % chaque nuit.`, `At ${n}, it grows ${p}% a night.`) : L(`Elle prend ${p} % chaque nuit.`, `It grows ${p}% a night.`); };
 // phase Outline (projet en cours sur le PC) : l'objectif du jour se lit en minutes de travail ; le PC envoie le score du
 // jour (pages + outline), converti ici : objectif de minutes ÷ objectif de pages du jour
 const olPer = s => s && s.ol && s.base > 0 ? s.ol.mg / s.base : 0;
@@ -73,7 +73,7 @@ function installScreen() {
   nav.hidden = true;
   app.innerHTML = `${topBar()}<div class="page"><div class="intro"><div class="logo">${LOGO}</div>
     <h3>${L("Ton écriture, dans ta poche", "Your writing, in your pocket")}</h3>
-    <p>${L("Rappels, deadlines, Bourse et paris : les notifications de Gyoshido, même PC éteint.", "Reminders, deadlines, the Market and bets: Gyoshido's notifications, even with the PC off.")}</p></div>
+    <p>${L("Rappels, deadlines, Bourse et paris : les notifications de Gyoshido, même PC éteint.", "Reminders, deadlines, the Market and your bets: Gyoshido's notifications, even when your PC is off.")}</p></div>
   <div class="card">
     <div class="step"><span class="n">1</span><div>${L("Touche", "Tap")} <svg class="share" viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg> <b>${L("Partager", "Share")}</b> ${L("dans Safari", "in Safari")}</div></div>
     <div class="step"><span class="n">2</span><div>${L("Choisis", "Choose")} <b>${L("Sur l'écran d'accueil", "Add to Home Screen")}</b></div></div>
@@ -86,14 +86,14 @@ function pairScreen(msg) {
   nav.hidden = true;
   app.innerHTML = `${topBar()}<div class="page"><div class="intro"><div class="logo">${LOGO}</div>
     <h3>${L("Relie ton PC", "Link your PC")}</h3>
-    <p>${L("Une seule fois, iPhone et PC sur le même Wi-Fi.", "Just once, with the iPhone and PC on the same Wi-Fi.")}</p></div>
+    <p>${L("Une seule fois, iPhone et PC sur le même Wi-Fi.", "You only do this once, with your iPhone and PC on the same Wi-Fi.")}</p></div>
   <div class="card">
     <div class="step"><span class="n">1</span><div>${L("Sur le PC : <b>Gyoshido → Réglages → iPhone → Relier un iPhone</b>", "On the PC: <b>Gyoshido → Settings → iPhone → Link an iPhone</b>")}</div></div>
-    <div class="step"><span class="n">2</span><div>${L("Tape le code affiché :", "Type the code shown:")}</div></div>
+    <div class="step"><span class="n">2</span><div>${L("Tape le code affiché :", "Enter the code you see:")}</div></div>
     <input class="code" id="code" maxlength="11" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
     <button class="btn" id="go">${L("Autoriser les notifications et relier", "Allow notifications and link")}</button>
     <div class="err" id="err">${esc(msg || "")}</div>
-    <div class="note">${L("Une page du PC s'ouvre pour confirmer : touche « OK » pour revenir.", "A page from the PC opens to confirm: tap “Done” to come back.")}</div>
+    <div class="note">${L("Une page du PC s'ouvre pour confirmer : touche « OK » pour revenir.", "A page from your PC opens to confirm. Tap “Done” to come back.")}</div>
   </div>
   ${localStorage.gySub ? `<button class="lnk" onclick="render()">${L("Annuler", "Cancel")}</button>` : ""}</div>`;
   const inp = $("#code");
@@ -107,12 +107,12 @@ function unb64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "=".repea
 async function link() {
   const err = $("#err"), raw = $("#code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   err.textContent = "";
-  if (raw.length !== 10 || [...raw].some(c => !B32.includes(c))) { err.textContent = L("Le code fait 10 caractères (lettres et chiffres).", "The code is 10 characters (letters and digits)."); return; }
+  if (raw.length !== 10 || [...raw].some(c => !B32.includes(c))) { err.textContent = L("Le code fait 10 caractères (lettres et chiffres).", "The code has 10 characters (letters and numbers)."); return; }
   if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
     err.textContent = L("Notifications indisponibles ici : ouvre Gyoshido depuis l'écran d'accueil (iOS 16.4 ou plus récent).", "Notifications aren't available here: open Gyoshido from the Home Screen (iOS 16.4 or later)."); return;
   }
   const perm = await Notification.requestPermission();   // tout de suite : iOS exige le geste de l'utilisateur
-  if (perm !== "granted") { err.textContent = L("Notifications refusées : Réglages iPhone → Notifications → Gyoshido.", "Notifications denied: iPhone Settings → Notifications → Gyoshido."); return; }
+  if (perm !== "granted") { err.textContent = L("Notifications refusées : Réglages iPhone → Notifications → Gyoshido.", "Notifications are off. Turn them on in iPhone Settings → Notifications → Gyoshido."); return; }
   $("#go").disabled = true;
   try {
     let n = 0n;
@@ -129,7 +129,7 @@ async function link() {
     location.href = `http://${ip}:7478/pair?c=${sec}&n=${encodeURIComponent(name)}&s=${b64u(new TextEncoder().encode(JSON.stringify(sub)))}`;
   } catch (e) {
     $("#go").disabled = false;
-    err.textContent = L("Échec : ", "Failed: ") + (e.message || e);
+    err.textContent = L("Échec : ", "Something went wrong: ") + (e.message || e);
   }
 }
 
@@ -215,10 +215,10 @@ function todayTab() {
   const debt = owed && per ? `<div class="debt${left ? "" : " paid"}">${left
       ? L(`<b>Dette : ${mn(left * per)}</b> de travail${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${mn(s.ol.mg)} + dette ${mn(owed * per)}. ${rateTxt(s, left)}</span>`,
           `<b>Debt: ${mn(left * per)}</b> of work${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${mn(s.ol.mg)} + debt ${mn(owed * per)}. ${rateTxt(s, left)}</span>`)
-      : L(`<b>Dette remboursée</b> · ${mn(owed * per)} rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${mn(owed * per)} caught up today`)}</div>` : owed ? `<div class="debt${left ? "" : " paid"}">${left
+      : L(`<b>Dette remboursée</b> · ${mn(owed * per)} rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${mn(owed * per)} made up today`)}</div>` : owed ? `<div class="debt${left ? "" : " paid"}">${left
       ? L(`<b>Dette : ${fp(left)} p</b>${s.interest ? ` · dont +${fp(s.interest)} p d'intérêts cette nuit` : ""}${s.ddays > 1 ? ` · ${s.ddays} jours d'affilée` : ""}<span>Objectif du jour ${fp(s.base)} p + dette ${fp(owed)} p. ${rateTxt(s, left)}</span>`,
           `<b>Debt: ${fp(left)} p</b>${s.interest ? ` · incl. +${fp(s.interest)} p interest tonight` : ""}${s.ddays > 1 ? ` · ${s.ddays} days in a row` : ""}<span>Daily goal ${fp(s.base)} p + debt ${fp(owed)} p. ${rateTxt(s, left)}</span>`)
-      : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p caught up today`)}</div>` : "";
+      : L(`<b>Dette remboursée</b> · ${fp(owed)} p rattrapées aujourd'hui`, `<b>Debt paid off</b> · ${fp(owed)} p made up today`)}</div>` : "";
   const bv = x => per ? (x[3] || 0) : x[1], w7 = s.w7 || [], mx = Math.max(per ? 30 : 1, ...w7.map(bv));
   const days = EN() ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "J", "V", "S"];
   return `<div class="card"><h2>${L("Aujourd'hui", "Today")}<span class="r">${per ? esc(s.ol.n) + " · Outline" : esc(s.proj || "")}</span></h2>
@@ -332,12 +332,12 @@ function bxPlan(B, level) {
 function bxHint(B, r) {
   const name = esc((r.n || "").split(" ")[0]), N = `<b style="color:${r.col}">${name}</b>`, P = pc(r.px), d = bxPlan(B, r.eod), ahead = r.px > B.px;
   if (r.mr) { const [target, , debt] = B.k, low = B.o * (.94 - Math.min(.02, .0015 * debt)) + .01;   // hier, rien d'écrit : rien à dire
-    return r.eod <= low || !d || d.length > 1 ? "" : d[0] > .05 ? `<div>${L(`${N} refait ta journée d'hier : encore <b>${pp(d[0])}</b> pour faire mieux.`, `${N} replays your yesterday: <b>${pp(d[0])}</b> more to beat it.`)}</div>` : `<div>${L(`Tu fais déjà mieux que ta journée d'hier (${N}).`, `You're already beating your yesterday (${N}).`)}</div>`; }
+    return r.eod <= low || !d || d.length > 1 ? "" : d[0] > .05 ? `<div>${L(`${N} refait ta journée d'hier : encore <b>${pp(d[0])}</b> pour faire mieux.`, `${N} replays your yesterday: <b>${pp(d[0])}</b> more to beat it.`)}</div>` : `<div>${L(`Tu fais déjà mieux que ta journée d'hier (${N}).`, `You're already beating yesterday (${N}).`)}</div>`; }
   if (!d || d.length > 1) { const q = d && pp(d.reduce((a, b) => a + b, 0));
-    return {who: `${N} (${P})`, more: q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to get ahead of ${name}.`)}</small>` : ""}; }
+    return {who: `${N} (${P})`, more: q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to pass ${name}.`)}</small>` : ""}; }
   const n = d[0], q = `<b>${pp(n)}</b>`;
-  if (n <= .05) return ahead ? `<div>${L(`À ce rythme tu repasses devant ${N} (${P}) ce soir.`, `At this pace you'll get back ahead of ${N} (${P}) tonight.`)}</div>` : {safe: `${N} (${P})`};
-  return `<div>${ahead ? L(`${N} est à ${P} : écris ${q} pour ${r.hm ? "passer devant" : r.f ? "la passer" : "le passer"} ce soir.`, `${N} is at ${P}: write ${q} to ${r.hm ? "get ahead" : r.f ? "pass her" : "pass him"} tonight.`)
+  if (n <= .05) return ahead ? `<div>${L(`À ce rythme tu repasses devant ${N} (${P}) ce soir.`, `At this pace, you'll be back ahead of ${N} (${P}) tonight.`)}</div>` : {safe: `${N} (${P})`};
+  return `<div>${ahead ? L(`${N} est à ${P} : écris ${q} pour ${r.hm ? "passer devant" : r.f ? "la passer" : "le passer"} ce soir.`, `${N} is at ${P}: write ${q} to ${r.hm ? "take the lead" : r.f ? "pass her" : "pass him"} tonight.`)
     : L(`Tu es devant ${N} (${P}) : encore ${q} pour ${r.hm ? "rester devant" : r.f ? "la garder derrière" : "le garder derrière"} ce soir.`, `You're ahead of ${N} (${P}): another ${q} to ${r.hm ? "stay ahead" : r.f ? "keep her behind" : "keep him behind"} tonight.`)}</div>`;
 }
 // une ligne par rival, sauf ceux derrière pour de bon et ceux hors de portée : une ligne pour tous (toucher la seconde : les pages qu'il faudrait)
@@ -350,15 +350,15 @@ function bxHints(B, hard) {
 function tipCard(B, P) {
   const r = P.tip && (B.riv || []).find(x => x.tk === P.tip[0]); if (!r || !B.k) return "";
   const one = v => { const d = bxPlan(B, v); return d && d.length === 1 ? d[0] : null; }, y = one(P.tip[1]), n = one(r.eod), name = esc((r.n || "").split(" ")[0]);
-  const more = y == null || (n != null && n <= .05) ? "" : (y <= .05 ? L("Si c'est vrai, tu finis déjà devant.", "If it's true, you already finish ahead.") : L(`Si c'est vrai, encore ${pp(y)} pour finir devant.`, `If it's true, ${pp(y)} more to finish ahead.`))
+  const more = y == null || (n != null && n <= .05) ? "" : (y <= .05 ? L("Si c'est vrai, tu finis déjà devant.", "If it is, you're already finishing ahead.") : L(`Si c'est vrai, encore ${pp(y)} pour finir devant.`, `If it is, ${pp(y)} more to finish ahead.`))
     + (n == null ? L(" Sinon, c'est hors de portée.", " If not, it's out of reach.") : L(` Sinon, il en faut ${pp(n)}.`, ` If not, you need ${pp(n)}.`));
-  return `<div class="bet" style="--cc:${r.col}"><span class="what">🤫 ${L(`Il paraît que ${name} n'écrira rien ce soir.`, `Word is ${name} won't write a thing tonight.`)}</span><span class="st">${L("Vrai deux fois sur trois.", "True two times out of three.")} ${more}</span></div>`;
+  return `<div class="bet" style="--cc:${r.col}"><span class="what">🤫 ${L(`Il paraît que ${name} n'écrira rien ce soir.`, `Rumor has it ${name} won't write a thing tonight.`)}</span><span class="st">${L("Vrai deux fois sur trois.", "True two times out of three.")} ${more}</span></div>`;
 }
 function bxSet(k, v) { if (k === "r") bxRange = v; else bxView = localStorage.gyBxView = v; board(); }
 
 function bourseTab() {
   const s = ST.snap || {}, B = s.bourse && s.bourse.px != null ? s.bourse : null;   // ancien format (avant 1.6.3) : pas de cours
-  if (!B) return `<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with the next notification.")}</div>`;
+  if (!B) return `<div class="card empty">${L("La Bourse apparaîtra à la prochaine notification.", "The Market will show up with your next notification.")}</div>`;
   const R = B.riv || [], up = B.c >= B.o, first = n => (n || "").split(" ")[0];
   const board = [{tk: B.tk, n: L("toi", "you"), px: B.px, col: GYO_COL, me: 1}, ...R.map(r => ({tk: r.tk, n: first(r.n), px: r.px, col: r.col, nem: r.nem, hm: r.hm}))].sort((a, b) => b.px - a.px);
   const ri = RATINGS.findIndex(r => r[0] === B.rating), rc = RATING_COL[B.rating] || "#888", better = RATINGS[ri - 1];
@@ -366,37 +366,37 @@ function bourseTab() {
   const P = B.bets, rv = tk => R.find(r => r.tk === tk) || {n: tk, col: "#a1a1a6"};
   const bet = b => { const x2 = P.vol ? 2 : 1, mine = b.by === "me", solo = mine && !b.rv, r = solo ? {n: "", col: GYO_COL} : rv(mine ? b.rv : b.by), fn = esc(first(r.n));
     const w = (b.stake || 0) * (b.odds || 1) * x2, hit = P.war ? Math.max(0, w - P.war[0]) : 0;   // la guerre : sans dette à effacer, le gain va au trésor
-    const tag = b.wait ? L("En attente", "Waiting") : {open: L("En cours", "Live"), pending: L("Défi !", "Challenge!"), won: L("Gagné", "Won"), lost: L("Perdu", "Lost"), declined: L("Refusé", "Declined"), void: L("Annulé", "Void")}[b.st];
-    const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> of debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> of debt`)
-      : b.st === "pending" ? L("Réponds sur le PC.", "Answer on the PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
-      : b.sh ? L(`Au-dessus, c'est l'inverse, et le double dès ${pc(b.sh[0] * 1.05)}. Pour l'instant : <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> de dette.`, `Above it, it's the other way round, and double from ${pc(b.sh[0] * 1.05)}. Right now: <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> of debt.`)
-      : !isHard(s) ? L(`Gagné : <b>jusqu'à −1 p</b> de dette · perdu : rien.`, `Win: <b>up to −1 p</b> of debt · lose: nothing.`)
-      : hit >= .05 ? L(`Gagné : ${w - hit >= .05 ? `<b>−${fp(w - hit)} p</b> de dette, ` : ""}<b>jusqu'à +${fp(hit)} p</b> au trésor · perdu : <b>+${fp(b.stake * x2)} p</b> de dette`, `Win: ${w - hit >= .05 ? `<b>−${fp(w - hit)} p</b> of debt, ` : ""}<b>up to +${fp(hit)} p</b> to the war chest · lose: <b>+${fp(b.stake * x2)} p</b> of debt`)
+    const tag = b.wait ? L("En attente", "Waiting") : {open: L("En cours", "Live"), pending: L("Défi !", "Challenge!"), won: L("Gagné", "Won"), lost: L("Perdu", "Lost"), declined: L("Refusé", "Declined"), void: L("Annulé", "Canceled")}[b.st];
+    const st = b.st === "won" ? L(`<b>−${fp(-b.delta)} p</b> de dette`, `<b>−${fp(-b.delta)} p</b> debt`) : b.st === "lost" ? L(`<b>+${fp(b.delta)} p</b> de dette`, `<b>+${fp(b.delta)} p</b> debt`)
+      : b.st === "pending" ? L("Réponds sur le PC.", "Answer on your PC.") : b.st === "declined" ? L("Refusé.", "Declined.") : b.st === "void" ? L(`Pas de nouvelles de ${fn} : ni gain ni perte.`, `No news from ${fn}: no win, no loss.`)
+      : b.sh ? L(`Au-dessus, c'est l'inverse, et le double dès ${pc(b.sh[0] * 1.05)}. Pour l'instant : <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> de dette.`, `Finish above it and it's the other way around, doubled from ${pc(b.sh[0] * 1.05)}. Right now: <b>${b.sh[1] < 0 ? "+" : "−"}${fp(Math.abs(b.sh[1]))} p</b> of debt.`)
+      : !isHard(s) ? L(`Gagné : <b>jusqu'à −1 p</b> de dette · perdu : rien.`, `Win: <b>up to −1 p</b> debt · lose: nothing.`)
+      : hit >= .05 ? L(`Gagné : ${w - hit >= .05 ? `<b>−${fp(w - hit)} p</b> de dette, ` : ""}<b>jusqu'à +${fp(hit)} p</b> au trésor · perdu : <b>+${fp(b.stake * x2)} p</b> de dette`, `Win: ${w - hit >= .05 ? `<b>−${fp(w - hit)} p</b> of debt, ` : ""}<b>up to +${fp(hit)} p</b> to the war chest · lose: <b>+${fp(b.stake * x2)} p</b> debt`)
       : L(`Gagné : <b>jusqu'à −${fp(b.stake * (b.odds || 1) * x2)} p</b> de dette · perdu : <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · cote ×${fp(b.odds)}` : ""}`, `Win: <b>up to −${fp(b.stake * (b.odds || 1) * x2)} p</b> of debt · lose: <b>+${fp(b.stake * x2)} p</b>${b.odds > 1 ? ` · odds ×${fp(b.odds)}` : ""}`);
-    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : b.sh ? L(`${fn} te vend à découvert`, `${fn} is shorting you`) : b.at === 1 ? L(`${fn} t'attaque`, `${fn} is attacking you`) : b.at === 2 ? L(`${fn} veut sa revanche`, `${fn} wants revenge`) : L(`${fn} parie contre toi`, `${fn} bets against you`)}</span>
-      <span class="what">${b.sh ? L(`Sous ${pc(b.sh[0])} ce soir, tu lui dois l'écart en pages.`, `Below ${pc(b.sh[0])} tonight, you owe the gap in pages.`) : `${mine ? L("Je vais ", "I will ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}`}</span><span class="st">${st}</span></div>`; };
+    return `<div class="bet ${b.st}" style="--cc:${r.col}"><span class="tag">${tag}</span><span class="who"><i></i>${solo ? L("Ton pari", "Your bet") : mine ? L(`Ton pari · contre ${fn}`, `Your bet · against ${fn}`) : b.sh ? L(`${fn} te vend à découvert`, `${fn} is shorting you`) : b.at === 1 ? L(`${fn} t'attaque`, `${fn} is attacking you`) : b.at === 2 ? L(`${fn} veut sa revanche`, `${fn} wants revenge`) : L(`${fn} parie contre toi`, `${fn} is betting against you`)}</span>
+      <span class="what">${b.sh ? L(`Sous ${pc(b.sh[0])} ce soir, tu lui dois l'écart en pages.`, `Finish below ${pc(b.sh[0])} tonight and you owe them the difference in pages.`) : `${mine ? L("Je vais ", "I'll ") : L("Tu ne vas pas ", "You won't ")}${esc(b.label)}${mine ? "" : "…"}`}</span><span class="st">${st}</span></div>`; };
   return `<div class="card">
     <div class="bx-head"><div class="bx-logo">${LOGO}</div><div><div class="bx-tk">${esc(B.tk)} <span>· ${L("Bourse Gyoshido", "Gyoshido Market")}</span></div>
       <div class="bx-name">${L(`Depuis le ${sh(B.start)} · toi contre `, `Since ${sh(B.start)} · you vs `)}${R.map(r => esc(first(r.n))).join(L(" et ", " and "))}</div></div></div>
     ${B.pg ? `<div class="bx-tools"><span class="seg">${[["pct", "%"], ["pages", "Pages"]].map(([v, t]) => `<button class="${v === bxView ? "on" : ""}" onclick="bxSet('v','${v}')">${t}</button>`).join("")}</span>
       <span class="seg">${[[7, L("1S", "1W")], [30, "1M"], [0, L("Tout", "All")]].map(([v, t]) => `<button class="${v === bxRange ? "on" : ""}" onclick="bxSet('r',${v})">${t}</button>`).join("")}</span></div>` : ""}
     <div class="bx-quote"><span class="bx-price">${pc(B.px)}</span><span class="bx-chg ${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${dpc(B.c, B.o)} ${L("aujourd'hui", "today")}</span></div>
-    <div class="bx-live"><i></i>${L(`En séance · clôture à ${s.dh ?? 4} h`, `Trading · closes at ${s.dh ?? 4}`)}</div>
+    <div class="bx-live"><i></i>${L(`En séance · clôture à ${s.dh ?? 4} h`, `Market open · closes at ${s.dh ?? 4} AM`)}</div>
     ${B.k ? `<div class="bx-hint">${bxHints(B, isHard(s))}</div>` : ""}
     <div class="bx-chart" id="bx-chart"></div>
-    <div class="lbl">${L("Classement en direct", "Live leaderboard")}</div>
+    <div class="lbl">${L("Classement en direct", "Live rankings")}</div>
     ${board.map((x, i) => `<div class="bx-row${x.me ? " me" : ""}" style="--cc:${x.col}"><span class="pos">${i + 1}</span><i></i>
       <span class="nm"><b>${esc(x.tk)}</b> ${esc(x.n)}${x.nem ? ` <em>${L("Némésis", "Nemesis")}</em>` : ""}${x.hm ? ` <em class="hm">${L("en vrai", "for real")}</em>` : ""}</span><span class="px">${pc(x.px)}</span></div>`).join("")}
     ${!isHard(s) ? `<div class="bx-rating" style="--rc:${B.owed ? "#ff9f0a" : "#A6FF00"}"><div class="lbl">${L("À rattraper", "To catch up")}</div>
-      <div class="grade">${B.owed ? fp(B.owed) + " p" : L("Rien", "Nothing")}</div><div class="sub">${B.owed ? L("+5 % chaque nuit", "+5% every night") : L("Aucune dette", "No debt")}</div></div>` : `<div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
+      <div class="grade">${B.owed ? fp(B.owed) + " p" : L("Rien", "Nothing")}</div><div class="sub">${B.owed ? L("+5 % chaque nuit", "+5% a night") : L("Aucune dette", "No debt")}</div></div>` : `<div class="bx-rating" style="--rc:${rc}"><div class="lbl">${L("Note de crédit", "Credit rating")}</div>
       <div class="grade">${B.rating}${B.rating === "CCC" ? "<small>Junk</small>" : ""}</div>
-      <div class="sub">${B.owed ? L(`Dette ${fp(B.owed)} p · taux ${Math.round(B.rate * 100)} %/nuit`, `Debt ${fp(B.owed)} p · ${Math.round(B.rate * 100)}%/night`) : L("Aucune dette · meilleure note", "No debt · top rating")}</div>
+      <div class="sub">${B.owed ? L(`Dette ${fp(B.owed)} p · taux ${Math.round(B.rate * 100)} %/nuit`, `Debt ${fp(B.owed)} p · ${Math.round(B.rate * 100)}% a night`) : L("Aucune dette · meilleure note", "No debt · top rating")}</div>
       <div class="bx-scale">${RATINGS.map((r, i) => `<i class="${i >= ri ? "on" : ""}"></i>`).reverse().join("")}</div>
       ${better && B.owed ? `<div class="sub" style="margin-top:8px">${L(`Rembourse ${fp(toBetter)} p pour passer <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)} %/nuit)` : ""}`, `Pay back ${fp(toBetter)} p to reach <b>${better[0]}</b>${ri > 1 ? ` (${Math.round(better[2] * 100)}%/night)` : ""}`)}</div>` : ""}
     </div>`}
-    ${P && P.war && typeof P.war[1] === "number" ? `<div class="bet" style="--cc:#ffd60a"><span class="what">💰 ${L(`Trésor de guerre : ${fp(P.war[1])} p`, `War chest: ${fp(P.war[1])} p`)}</span>${P.war[1] >= .05 ? `<span class="st">${L("À dépenser sur le PC.", "Spend it on the PC.")}</span>` : ""}</div>` : ""}
-    ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : isHard(s) ? L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win: the stake comes off your debt. Lose: it goes on it.") : L("Gagne : 1 p sort de ta dette. Perds : rien ne bouge.", "Win: 1 p comes off your debt. Lose: nothing changes.")}</span></div>
-      ${P.vol ? `<div class="bet"><span class="what">⚡ ${L("Jour de volatilité", "Volatile day")}</span><span class="st">${L("Aujourd'hui, les paris gagnés ou perdus comptent double.", "Today, bets won or lost count double.")}</span></div>` : ""}${tipCard(B, P)}
+    ${P && P.war && typeof P.war[1] === "number" ? `<div class="bet" style="--cc:#ffd60a"><span class="what">💰 ${L(`Trésor de guerre : ${fp(P.war[1])} p`, `War chest: ${fp(P.war[1])} p`)}</span>${P.war[1] >= .05 ? `<span class="st">${L("À dépenser sur le PC.", "Spend it on your PC.")}</span>` : ""}</div>` : ""}
+    ${P && P.cur ? `<div class="lbl bets-h">${L("Paris de pages", "Page bets")} <span class="rec">${P.won + P.lost ? L(`${P.won} gagné${P.won > 1 ? "s" : ""} · ${P.lost} perdu${P.lost > 1 ? "s" : ""} · bilan ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p de dette`, `${P.won} won · ${P.lost} lost · net ${P.net >= 0 ? "−" : "+"}${fp(Math.abs(P.net))} p of debt`) : isHard(s) ? L("Gagne : la mise sort de ta dette. Perds : elle y entre.", "Win and your stake comes off your debt. Lose and it goes on top.") : L("Gagne : 1 p sort de ta dette. Perds : rien ne bouge.", "Win and 1 p comes off your debt. Lose and nothing changes.")}</span></div>
+      ${P.vol ? `<div class="bet"><span class="what">⚡ ${L("Jour de volatilité", "Volatile day")}</span><span class="st">${L("Aujourd'hui, les paris gagnés ou perdus comptent double.", "Today, every bet counts double, won or lost.")}</span></div>` : ""}${tipCard(B, P)}
       ${P.cur.filter(b => b.st === "open" || b.st === "pending").map(bet).join("")}` : ""}
     ${R.some(r => r.hm) ? `<div class="mp"><b>👥 ${L("Multijoueur", "Multiplayer")}</b>${R.filter(r => r.hm).map(r => `<span style="--cc:${r.col}"><i></i>${esc(first(r.n))} <small>${r.off ? L("hors ligne", "offline") : r.up ? ago(r.up) : ""}</small></span>`).join("")}</div>` : ""}
   </div>`;
@@ -424,10 +424,10 @@ function board() {
   nav.innerHTML = TABS.map(([k, l, ic]) => `<button class="${k === TAB ? "on" : ""}" data-k="${k}">${ic}${l()}${k === "feed" && unseen && TAB !== "feed" ? `<span class="nb">${unseen}</span>` : ""}</button>`).join("");
   nav.querySelectorAll("button").forEach(b => b.onclick = () => { TAB = sessionStorage.gyTab = b.dataset.k; scrollTo(0, 0); board(); });
   const s = ST.snap || {};
-  const waiting = !ST.got ? `<div class="card"><h2>${L("Presque prêt", "Almost there")}</h2><div style="color:var(--dim)">${L("Liaison envoyée. La première notification de Gyoshido remplira ce tableau de bord.", "Link sent. Gyoshido's first notification will fill this dashboard.")}</div>
+  const waiting = !ST.got ? `<div class="card"><h2>${L("Presque prêt", "Almost there")}</h2><div style="color:var(--dim)">${L("Liaison envoyée. La première notification de Gyoshido remplira ce tableau de bord.", "Your iPhone is linked. This dashboard will fill up with Gyoshido's first notification.")}</div>
     <button class="lnk" onclick="pairScreen()">${L("Recommencer la liaison", "Link again")}</button></div>` : "";
-  const stale = view().est ? `<div class="est">≈ ${L("Données estimées, en attente du PC", "Estimated data, waiting for the PC")} · ${ago(s.ts)}</div>`
-    : s.ts && Date.now() / 1000 - s.ts > 3 * 3600 ? `<div class="warn">⏳ ${L("Dernières nouvelles du PC", "Last news from the PC")} ${ago(s.ts)}${s.day && s.day !== today() ? L(" (un autre jour)", " (another day)") : ""}.</div>` : "";
+  const stale = view().est ? `<div class="est">≈ ${L("Données estimées, en attente du PC", "Estimated numbers, waiting for your PC")} · ${ago(s.ts)}</div>`
+    : s.ts && Date.now() / 1000 - s.ts > 3 * 3600 ? `<div class="warn">⏳ ${L("Dernières nouvelles du PC", "Last update from your PC")} ${ago(s.ts)}${s.day && s.day !== today() ? L(" (un autre jour)", " (not today)") : ""}.</div>` : "";
   app.innerHTML = header() + `<div class="page">${waiting}${stale}${s.ts ? {today: todayTab, bourse: bourseTab, write: writeTab, feed: feedTab}[TAB]() : TAB === "feed" ? feedTab() : TAB === "write" ? writeTab() : ""}</div>`;
   if (!splashing) animate();   // sinon : au moment où l'écran de chargement s'efface
 }

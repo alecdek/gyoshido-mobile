@@ -50,24 +50,24 @@ function writeTab() {
   const SC = all.filter(isScript);
   const todo = D.filter(d => !sent(d)).length;
   const ln = ST.snap && ST.snap.ln;
-  const head = `<div class="card"><h2>${L("Écrire", "Write")}<span class="r">${L("comme dans Final Draft", "like in Final Draft")}</span></h2>
+  const head = `<div class="card"><h2>${L("Écrire", "Write")}<span class="r">${L("comme dans Final Draft", "just like in Final Draft")}</span></h2>
     ${P.length ? `<button class="btn" onclick="newDoc(${P[0][0]})">＋ ${L("Nouvelle scène", "New scene")} · ${esc(P[0][1])}</button>
       ${P.length > 1 ? `<div class="pjs">${P.slice(1).map(p => `<button onclick="newDoc(${p[0]})">＋ ${esc(p[1])}</button>`).join("")}</div>` : ""}`
-      : `<div style="color:var(--dim)">${L("La liste de tes projets arrivera avec la prochaine notification de Gyoshido.", "Your projects will arrive with Gyoshido's next notification.")}</div>`}
+      : `<div style="color:var(--dim)">${L("La liste de tes projets arrivera avec la prochaine notification de Gyoshido.", "Your projects will show up with Gyoshido's next notification.")}</div>`}
   </div>`;
   const gh = ST.gh, wait = D.filter(d => !upped(d)).length;
   const send = !gh ? `<div class="card send"><div class="hint">${L("Pour envoyer tes scènes à Gyoshido sur le PC, ajoute la clé GitHub dans Gyoshido sur le PC (Réglages → iPhone). Elle arrivera ici par notification.",
       "To send your scenes to Gyoshido on the PC, add the GitHub key in Gyoshido on the PC (Settings → iPhone). It will arrive here by notification.")}</div></div>`
     : WR.err && wait ? `<div class="card send"><div class="hint" style="color:var(--orange)">${L("Envoi bloqué", "Upload blocked")} : ${esc(WR.err)}</div>
       <button class="btn" style="margin-top:10px" onclick="WR.err=null;board();syncUp()">${L("Réessayer", "Retry")}</button></div>`
-    : D.length ? `<div class="card send"><div class="hint">${wait ? (navigator.onLine ? L("Envoi en cours…", "Sending…") : L(`${wait} scène${wait > 1 ? "s" : ""} partira${wait > 1 ? "ont" : ""} dès que le réseau revient.`, `${wait} scene${wait > 1 ? "s" : ""} will go as soon as you're online.`))
+    : D.length ? `<div class="card send"><div class="hint">${wait ? (navigator.onLine ? L("Envoi en cours…", "Sending…") : L(`${wait} scène${wait > 1 ? "s" : ""} partira${wait > 1 ? "ont" : ""} dès que le réseau revient.`, `${wait} scene${wait > 1 ? "s" : ""} will be sent as soon as you're back online.`))
       : L("Tout est envoyé. Gyoshido range les pages dans « <i>scénario</i> – iPhone.fdx » et les compte dans ta journée, même si le PC est éteint pour l'instant.",
           "All sent. Gyoshido files the pages in “<i>script</i> – iPhone.fdx” and counts them in your day, even if the PC is off for now.")}</div></div>` : "";
   const list = D.map(d => `<div class="doc" onclick="openDoc('${d.id}')">
       <div class="dt">${esc(titleOf(d))}</div>
       <div class="dm">${esc(projName(d.pid))} · ${fpg(pagesOf(d.els))} p · ${ago(d.upd / 1000)}
         <span class="st ${stOf(d)[0]}">${stOf(d)[1]}</span></div></div>`).join("");
-  const scripts = ST.gh && P.length ? `<div class="card"><h2>${L("Reprendre un scénario", "Continue a script")}<span class="r">${L("dernière version enregistrée sur le PC", "last version saved on the PC")}</span></h2>
+  const scripts = ST.gh && P.length ? `<div class="card"><h2>${L("Reprendre un scénario", "Continue a script")}<span class="r">${L("dernière version enregistrée sur le PC", "last version saved on your PC")}</span></h2>
     ${P.map(p => { const d = SC.find(x => x.pid === p[0]), t = d ? todayOf(d) : [];
       return `<div class="doc" onclick="openScript(${p[0]})"><div class="dt">${esc(p[1])}</div>
         <div class="dm">${d ? `${fpg(pagesOf(d.els))} p${t[2] ? ` · +${fpg(t[2])} p ${L("aujourd'hui", "today")}` : ""} · ${ago(d.upd / 1000)}
@@ -129,8 +129,8 @@ function closeDoc() {
 function docMenu() {
   const d = docs()[WR.open]; if (!d) return;
   if (isScript(d)) return sheet(`<h3>${esc(projName(d.pid))}</h3>
-    <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;line-height:1.4">${L("De retour sur Final Draft, Gyoshido te demandera quelle version garder : celle-ci ou celle du PC.", "Back in Final Draft, Gyoshido will ask which version to keep: this one or the PC's.")}</div>
-    <button class="opt danger" onclick="resetScript(${d.pid})">${L("Repartir de la version PC (efface les modifications de l'iPhone)", "Start over from the PC version (drops iPhone edits)")}</button>`);
+    <div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500;line-height:1.4">${L("De retour sur Final Draft, Gyoshido te demandera quelle version garder : celle-ci ou celle du PC.", "When you're back in Final Draft, Gyoshido will ask which version to keep: this one or the one on your PC.")}</div>
+    <button class="opt danger" onclick="resetScript(${d.pid})">${L("Repartir de la version PC (efface les modifications de l'iPhone)", "Go back to the PC version (erases your iPhone edits)")}</button>`);
   const P = projs();
   sheet(`<h3>${esc(titleOf(d))}</h3>
     ${P.length > 1 ? `<div class="lbl">${L("Projet", "Project")}</div>${P.map(p => `<button class="opt${p[0] === d.pid ? " on" : ""}" onclick="moveDoc(${p[0]})">${esc(p[1])}</button>`).join("")}` : ""}
@@ -149,7 +149,7 @@ function moveDoc(pid) {
   sheetClose(); $(".wmid b").textContent = projName(pid);
 }
 function delDoc() {
-  if (!confirm(L("Supprimer cette scène ? (Elle sera aussi retirée du fichier iPhone sur le PC au prochain envoi.)", "Delete this scene? (It will also leave the PC's iPhone file at the next send.)"))) return;
+  if (!confirm(L("Supprimer cette scène ? (Elle sera aussi retirée du fichier iPhone sur le PC au prochain envoi.)", "Delete this scene? (It will also be removed from the iPhone file on your PC next time it syncs.)"))) return;
   const D = docs(); delete D[WR.open]; saveDocs(D);
   const del = JSON.parse(localStorage.gyDel || "[]"); del.push(WR.open); localStorage.gyDel = JSON.stringify(del.slice(-200));
   sheetClose(); WR.open = null; closeDoc();
@@ -481,7 +481,7 @@ async function unseal(text) {
 }
 async function fetchScript(pid) {   // {sha, obj} de la dernière version enregistrée sur le PC
   const r = await gh(`/contents/scripts/${pid}.txt?ref=scripts`);
-  if (r.status === 404) throw new Error(L("Pas encore de copie : enregistre le scénario dans Final Draft (PC allumé).", "No copy yet: save the script in Final Draft (PC on)."));
+  if (r.status === 404) throw new Error(L("Pas encore de copie : enregistre le scénario dans Final Draft (PC allumé).", "No copy yet: save the script in Final Draft while your PC is on."));
   if (!r.ok) throw new Error("GitHub " + r.status);
   const j = await r.json();
   let text = j.content ? atob(j.content.replace(/\s/g, "")) : "";
@@ -497,7 +497,7 @@ async function openScript(pid) {
   const id = "sc-" + pid, D = docs();
   let d = D[id];
   const rj = (ST.snap && ST.snap.rj) || {};
-  if (d && rj[id] >= d.ver && d.ver !== d.baseVer) { d = null; toastW(L("Le PC a gardé sa version : tu repars de celle-ci.", "The PC kept its version: starting from it.")); }
+  if (d && rj[id] >= d.ver && d.ver !== d.baseVer) { d = null; toastW(L("Le PC a gardé sa version : tu repars de celle-ci.", "You kept the PC version, so you're starting from that one.")); }
   if (!d) {
     toastW(L("Ouverture du scénario…", "Opening the script…"));
     try { const f = await fetchScript(pid); d = scriptDoc(pid, f.sha, f.obj); const D2 = docs(); D2[id] = d; saveDocs(D2); }
@@ -514,13 +514,13 @@ async function openScript(pid) {
       const D3 = docs(); D3[id] = scriptDoc(pid, f.sha, f.obj); saveDocs(D3); WR.open = null; openDoc(id);
     } else {
       cur.newer = {sha: f.sha, mtime: f.obj.mtime};
-      const n = $("#wnote"); if (n) n.innerHTML = `<div class="wnote">${L("Le PC a une version plus récente", "The PC has a newer version")} (${new Date(f.obj.mtime * 1000).toLocaleString(EN() ? "en" : "fr", {weekday: "short", hour: "2-digit", minute: "2-digit"})}).
+      const n = $("#wnote"); if (n) n.innerHTML = `<div class="wnote">${L("Le PC a une version plus récente", "There's a newer version on your PC")} (${new Date(f.obj.mtime * 1000).toLocaleString(EN() ? "en" : "fr", {weekday: "short", hour: "2-digit", minute: "2-digit"})}).
         <button onclick="resetScript(${pid})">${L("Repartir de la version PC", "Use the PC version")}</button></div>`;
     }
   } catch (_) {}
 }
 async function resetScript(pid) {
-  if (!confirm(L("Effacer les modifications faites sur l'iPhone et repartir de la version du PC ?", "Drop the iPhone edits and start over from the PC version?"))) return;
+  if (!confirm(L("Effacer les modifications faites sur l'iPhone et repartir de la version du PC ?", "Erase your iPhone edits and go back to the PC version?"))) return;
   sheetClose();
   try {
     const f = await fetchScript(pid), D = docs(); D["sc-" + pid] = scriptDoc(pid, f.sha, f.obj); saveDocs(D);
