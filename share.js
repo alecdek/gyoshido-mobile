@@ -1,6 +1,6 @@
-// Partager : tes stats en blanc sur fond transparent, à coller dans une story (comme Strava), ou posées sur une photo.
+// Partager : tes stats en blanc sur fond transparent, à enregistrer puis poser dans une story (comme Strava), ou posées sur une photo.
 // Rien des autres joueurs ; le nom du projet seulement si on le demande.
-const SH = {i: 0, name: false, photo: null, pos: .72, list: [], blobs: [], out: null};
+const SH = {i: 0, name: false, photo: null, pos: .72, list: [], files: [], out: null};
 const SH_FONT = `Outfit,-apple-system,system-ui,sans-serif`;   // fonts/outfit.woff2 (licence OFL)
 const SH_K = 1.25;
 const shInt = n => Math.round(n).toLocaleString(EN() ? "en" : "fr").replace(/\s/g, "\u00a0");
@@ -69,7 +69,7 @@ function shSheet() {
   sheet(`<div class="shr" id="shr">${SH.list.map(() => `<div><img alt=""></div>`).join("")}</div>
     <div class="shd" id="shd">${SH.list.length > 1 ? SH.list.map(() => "<i></i>").join("") : ""}</div>
     <button class="shn" id="shn" onclick="SH.name=!SH.name;shRefresh()"></button>
-    <button class="opt pri" id="shc" onclick="shCopy()">${L("Copier", "Copy")}</button>
+    <button class="opt pri" id="shc" onclick="shSave()">${L("Télécharger", "Download")}</button>
     <label class="opt">${L("Sur une photo", "On a photo")}<input type="file" accept="image/*" hidden onchange="shPhoto(this)"></label>
     <div class="shm" id="shm"></div>`);
   const r = $("#shr"); r.scrollLeft = SH.i * r.clientWidth;
@@ -85,11 +85,21 @@ function shRefresh() {
   shDots();
   const im = document.querySelectorAll("#shr img"), cs = SH.list.map(shDraw);
   cs.forEach((c, i) => im[i].src = c.toDataURL());
-  SH.blobs = cs.map(c => shBlob(c));   // prêtes avant le doigt : Safari refuse une copie trop tardive
+  const now = SH.files = cs.map(() => null);   // prêtes avant le doigt : Safari refuse un partage trop tardif
+  cs.forEach(async (c, i) => { now[i] = new File([await shBlob(c)], `gyoshido-${SH.list[i].k}.png`, {type: "image/png"}); });
 }
-async function shCopy() {
-  try { await navigator.clipboard.write([new ClipboardItem({"image/png": SH.blobs[SH.i]})]); $("#shm").textContent = L("Copié. Colle l'image dans ta story.", "Copied. Paste it into your story."); }
-  catch (_) { $("#shm").textContent = L("Copie refusée : garde le doigt sur l'image, puis « Copier ».", "Copy refused: press and hold the image, then “Copy”."); }
+// PNG transparent : sur iPhone, la feuille de partage propose « Enregistrer l'image » (dans Photos) ; ailleurs, simple téléchargement
+function shSave() {
+  const f = SH.files[SH.i];
+  if (!f) return setTimeout(shSave, 80);
+  return shGive(f, L("Touche « Enregistrer l'image » pour la mettre dans Photos.", "Tap “Save Image” to put it in Photos."));
+}
+async function shGive(f, hint = "") {
+  const say = t => { const m = $("#shm"); if (m) m.textContent = t; };
+  try {
+    if (isIOS && navigator.canShare && navigator.canShare({files: [f]})) { say(hint); await navigator.share({files: [f]}); return say(""); }
+    const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10e3);
+  } catch (e) { say(e.name === "AbortError" ? "" : $("#shp") ? L("Partage impossible.", "Couldn't share.") : L("Garde le doigt sur l'image, puis « Enregistrer dans Photos ».", "Press and hold the image, then “Save to Photos”.")); }
 }
 
 // ---- photo au format story, stats posées dessus (le doigt les monte ou les descend)
@@ -113,10 +123,4 @@ function shPaint() {
   g.drawImage(SH.photo, 0, 0); g.drawImage(s, (1080 - s.width * SH_K) / 2, 120 + SH.pos * (1920 - s.height * SH_K - 240), s.width * SH_K, s.height * SH_K);
 }
 function shReady() { SH.out = shBlob($("#shp"), "image/jpeg", .93); }
-async function shSend() {
-  const f = new File([await SH.out], "gyoshido.jpg", {type: "image/jpeg"});
-  try {
-    if (navigator.canShare && navigator.canShare({files: [f]})) return await navigator.share({files: [f]});
-    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-  } catch (e) { if (e.name !== "AbortError") $("#shm").textContent = L("Partage impossible.", "Couldn't share."); }
-}
+async function shSend() { shGive(new File([await SH.out], "gyoshido.jpg", {type: "image/jpeg"})); }
