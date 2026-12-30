@@ -230,6 +230,7 @@ function todayTab() {
         <div><div class="k">${L("Série", "Streak")}</div><div class="v">${s.streak || 0}<small> ${L(`jour${s.streak > 1 ? "s" : ""}`, `day${s.streak > 1 ? "s" : ""}`)} · ${L("record", "best")} ${Math.max(s.best || 0, s.streak || 0)}</small></div></div>
       </div></div>
     ${debt}${s.why ? `<div class="why"><b>✦</b> ${esc(s.why)}</div>` : ""}
+    ${shModels().length ? `<button class="shb" onclick="shareOpen()"><svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>${L("Partager", "Share")}</button>` : ""}
   </div>
   ${w7.length ? `<div class="card"><h2>${per ? L("Outline · 7 derniers jours", "Outline · last 7 days") : L("7 derniers jours", "Last 7 days")}${s.mins ? `<span class="r">${s.mins >= 60 ? fp(s.mins / 60) + " h" : s.mins + " min"} ${L("dans FD aujourd'hui", "in FD today")}</span>` : ""}</h2>
     <div class="bars">${w7.map(x => { const [d, p, m] = x, v = bv(x); return `<div class="${d === s.day ? "td" : ""}"><span class="v">${v > 0 ? (per ? Math.round(v) + "′" : fp(v)) : ""}</span>
