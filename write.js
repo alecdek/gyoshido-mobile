@@ -67,7 +67,7 @@ function writeTab() {
       <div class="dt">${esc(titleOf(d))}</div>
       <div class="dm">${esc(projName(d.pid))} · ${fpg(pagesOf(d.els))} p · ${ago(d.upd / 1000)}
         <span class="st ${stOf(d)[0]}">${stOf(d)[1]}</span></div></div>`).join("");
-  const scripts = ST.gh && P.length ? `<div class="card"><h2>${L("Reprendre un scénario", "Continue a script")}<span class="r">${L("dernière version enregistrée sur le PC", "last version saved on your PC")}</span></h2>
+  const scripts = ST.gh && P.length ? `<div class="card"><h2>${L("Reprendre un scénario", "Continue a screenplay")}<span class="r">${L("dernière version enregistrée sur le PC", "last version saved on your PC")}</span></h2>
     ${P.map(p => { const d = SC.find(x => x.pid === p[0]), t = d ? todayOf(d) : [];
       return `<div class="doc" onclick="openScript(${p[0]})"><div class="dt">${esc(p[1])}</div>
         <div class="dm">${d ? `${fpg(pagesOf(d.els))} p${t[2] ? ` · +${fpg(t[2])} p ${L("aujourd'hui", "today")}` : ""} · ${ago(d.upd / 1000)}
@@ -481,7 +481,7 @@ async function unseal(text) {
 }
 async function fetchScript(pid) {   // {sha, obj} de la dernière version enregistrée sur le PC
   const r = await gh(`/contents/scripts/${pid}.txt?ref=scripts`);
-  if (r.status === 404) throw new Error(L("Pas encore de copie : enregistre le scénario dans Final Draft (PC allumé).", "No copy yet: save the script in Final Draft while your PC is on."));
+  if (r.status === 404) throw new Error(L("Pas encore de copie : enregistre le scénario dans Final Draft (PC allumé).", "No copy yet: save the screenplay in Final Draft while your PC is on."));
   if (!r.ok) throw new Error("GitHub " + r.status);
   const j = await r.json();
   let text = j.content ? atob(j.content.replace(/\s/g, "")) : "";
@@ -499,7 +499,7 @@ async function openScript(pid) {
   const rj = (ST.snap && ST.snap.rj) || {};
   if (d && rj[id] >= d.ver && d.ver !== d.baseVer) { d = null; toastW(L("Le PC a gardé sa version : tu repars de celle-ci.", "You kept the PC version, so you're starting from that one.")); }
   if (!d) {
-    toastW(L("Ouverture du scénario…", "Opening the script…"));
+    toastW(L("Ouverture du scénario…", "Opening the screenplay…"));
     try { const f = await fetchScript(pid); d = scriptDoc(pid, f.sha, f.obj); const D2 = docs(); D2[id] = d; saveDocs(D2); }
     catch (e) { return toastW(String(e.message || e)); }
     return openDoc(id);
