@@ -31,7 +31,6 @@ function shDraw(m) {
   const text = m.text || [], textH = text.length ? 36 + text.length * 62 : 0, lineH = m.line && m.line.length > 1 ? 206 : 0, dotH = m.dots && m.dots.length ? 80 : 0, foot = lineH ? 84 : 106;
   c.width = W; c.height = 30 + (name ? 76 : 0) + 190 + textH + lineH + dotH + foot;
   g.fillStyle = g.strokeStyle = "#fff"; g.textBaseline = "alphabetic"; g.lineCap = g.lineJoin = "round"; g.textAlign = "center";
-  g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 16; g.shadowOffsetY = 1;   // reste lisible sur une photo claire
   const font = px => { g.font = `500 ${px}px ${SH_FONT}`; };
   let y = 30;
   if (name) { let px = 37; do font(--px); while (g.measureText(m.name).width > W - 60 && px > 18); g.fillText(m.name, W / 2, y + 34); y += 76; }
@@ -42,14 +41,13 @@ function shDraw(m) {
   if (I) { g.save(); g.translate(x0 + w + cap * .24, by - cap); g.scale(cap / I[1], cap / I[1]); g.fill(new Path2D(I[2])); g.restore(); }
   y += 190;
   if (textH) { y += 36; font(50); for (const t of text) { g.fillText(t, W / 2, y + 46); y += 62; } }
-  if (lineH) {   // du violet au bleu, comme le logo
+  if (lineH) {   // blanc uni, comme le reste
     const L0 = m.line, lo = m.base ?? Math.min(...L0), hi = Math.max(...L0), xa = 150, w = W - 300, h = 118, n = L0.length - 1;
     const X = i => xa + w * i / n, Y = v => y + 38 + h * (1 - (v - lo) / (hi - lo || 1));
     const D = L0.slice(1).map((v, i) => v - L0[i]), T = L0.map((_, i) => i === 0 ? D[0] : i === n ? D[n - 1] : D[i - 1] * D[i] <= 0 ? 0 : 2 * D[i - 1] * D[i] / (D[i - 1] + D[i]));
-    const f = g.createLinearGradient(xa, 0, xa + w, 0); f.addColorStop(0, "#BF5AF2"); f.addColorStop(.45, "#5E7BFF"); f.addColorStop(1, GYO_COL);
-    g.save(); g.strokeStyle = f; g.lineWidth = 10; g.beginPath(); g.moveTo(X(0), Y(L0[0]));
+    g.save(); g.lineWidth = 10; g.beginPath(); g.moveTo(X(0), Y(L0[0]));
     for (let i = 1; i <= n; i++) { const e = w / n / 3; g.bezierCurveTo(X(i - 1) + e, Y(L0[i - 1] + T[i - 1] / 3), X(i) - e, Y(L0[i] - T[i] / 3), X(i), Y(L0[i])); }   // ronde, passe par chaque point sans dépasser
-    g.stroke(); g.shadowColor = "transparent"; g.fillStyle = GYO_COL; g.beginPath(); g.arc(X(n), Y(L0[n]), 13, 0, 7); g.fill(); g.restore(); y += lineH;
+    g.stroke(); g.beginPath(); g.arc(X(n), Y(L0[n]), 13, 0, 7); g.fill(); g.restore(); y += lineH;
   }
   if (dotH) { const n = m.dots.length, st = 44; m.dots.forEach((d, i) => { g.lineWidth = 3; g.beginPath(); g.arc(W / 2 + (i - (n - 1) / 2) * st, y + 40, d ? 12 : 10.5, 0, 7); d ? g.fill() : g.stroke(); }); y += dotH; }
   // anneau du logo + nom, en petit
