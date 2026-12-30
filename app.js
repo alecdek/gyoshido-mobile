@@ -330,6 +330,8 @@ function bxPlan(B, level) {
 }
 function bxHint(B, r) {
   const name = esc((r.n || "").split(" ")[0]), N = `<b style="color:${r.col}">${name}</b>`, P = pc(r.px), d = bxPlan(B, r.eod), ahead = r.px > B.px;
+  if (r.mr) { const [target, , debt] = B.k, low = B.o * (.94 - Math.min(.02, .0015 * debt)) + .01;   // hier, rien d'écrit : rien à dire
+    return r.eod <= low || !d || d.length > 1 ? "" : d[0] > .05 ? `<div>${L(`${N} refait ta journée d'hier : encore <b>${pp(d[0])}</b> pour faire mieux.`, `${N} replays your yesterday: <b>${pp(d[0])}</b> more to beat it.`)}</div>` : `<div>${L(`Tu fais déjà mieux que ta journée d'hier (${N}).`, `You're already beating your yesterday (${N}).`)}</div>`; }
   if (!d || d.length > 1) { const q = d && pp(d.reduce((a, b) => a + b, 0));
     return {who: `${N} (${P})`, more: q ? `<small>${L(`Encore ${q} pour passer devant ${name}.`, `${q} more to get ahead of ${name}.`)}</small>` : ""}; }
   const n = d[0], q = `<b>${pp(n)}</b>`;
